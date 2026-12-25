@@ -1,0 +1,218 @@
+"""Pages and API for Chupke, the stealth game."""
+import random
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse, PlainTextResponse, Response
+from pydantic import BaseModel, Field
+
+import config
+from chupke import engine, levels, practice, report, sounds
+from db import store
+from evaluator import audio
+from runner.budget import BudgetExceeded
+from runner.clients import to_wav
+
+router = APIRouter()
+PAGES = config.ROOT / "app" / "static" / "chupke"
+Mode = Literal["sarvam", "practice"]
+Lang = Literal["hindi", "english"]
+
+
+class Turn(BaseModel):
+    mode: Mode
+    level: Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
+    script: str = Field(min_length=1, max_length=config.CHAR_LIMIT)
+    voice: str = Field(max_length=100)
+    lang: Lang
+    pace: float = Field(1.0, ge=0.5, le=2.0)
+    code: str | None = Field(None, pattern=r"^[0-9]{4}$")
+    attempt: int = Field(1, ge=1, le=99)
+
+
+class Fixed(BaseModel):
+    mode: Mode
+    langs: list[Lang] = Field(min_length=1, max_length=2)
+    takes: int = Field(2, ge=1, le=10)
+    credits: float  # what the page showed. The run is refused if the price has changed
+
+
+class Ear(BaseModel):
+    turn: str
+    part: int = Field(ge=-50, le=50)  # below 0: a laugh, cry, sigh or cough. -1 is the first one
+    heard: Literal["whisper", "normal", "shout", "mixed", "laugh", "cry", "sigh", "cough"]
+
+
+def pieces(result):
+    """{number: sentence or sound} for the blind listening check."""
+    return dict(enumerate(result["parts"])) | {-1 - i: s for i, s in enumerate(result.get("sounds", [])) if s["start"] is not None}
+
+
+def live():
+    try:
+        return bool(config.api_key())
+    except SystemExit:
+        return False
+
+
+def need(mode):
+    if mode == "sarvam" and not live():
+        raise HTTPException(409, "Add SARVAM_API_KEY and TTS_MODEL to .env and restart, or use the practice voice.")
+
+
+@router.get("/chupke")
+def game():
+    return FileResponse(PAGES / "index.html")
+
+
+@router.get("/chupke/findings")
+def findings():
+    return FileResponse(PAGES / "findings.html")
+
+
+@router.get("/api/chupke")
+def setup():
+    con = engine.db()
+    try:
+        spent = con.execute("SELECT COALESCE(SUM(credits),0) FROM credit_ledger WHERE run_id='chupke'").fetchone()[0]
+    finally:
+        con.close()
+    keep = ("id", "title", "brief", "tip", "tests", "starters", "limit", "par", "sentences", "listener")
+    return dict(live=live(), real_words=practice.available(), cast=engine.CAST, spent=round(spent, 2), cap=config.CHUPKE_CREDITS,
+                levels=[{k: x.get(k) for k in keep} for x in levels.LEVELS])
+
+
+@router.post("/api/chupke/turn")
+async def turn(body: Turn):
+    need(body.mode)
+    if body.voice not in engine.CAST[body.mode][body.lang]:
+        raise HTTPException(422, "That voice does not speak this language here.")
+    if body.level == "code" and not body.code:
+        raise HTTPException(422, "The code is missing.")
+    try:
+        return await engine.studio.turn(body.mode, body.level, body.script, body.code, body.voice, body.lang, body.pace, body.attempt)
+    except BudgetExceeded as e:
+        raise HTTPException(402, f"The game's credit limit is reached ({e}). Raise CHUPKE_MAX_CREDITS in .env, or use the practice voice.")
+    except (engine.Problem, ValueError) as e:
+        raise HTTPException(502, str(e))
+
+
+def clip_path(path):
+    full = config.DATA / path if path else None
+    if not full or not full.is_file():
+        raise HTTPException(404, "No audio")
+    return full
+
+
+@router.get("/api/chupke/turn/{tid}/audio")
+def turn_audio(tid: str):
+    con = engine.db()
+    row = con.execute("SELECT audio_path FROM chupke_turns WHERE id=?", [tid]).fetchone()
+    con.close()
+    return FileResponse(clip_path(row and row["audio_path"]), media_type="audio/wav")
+
+
+@router.get("/api/chupke/turn/{tid}/part/{n}")
+def part_audio(tid: str, n: int):
+    """One sentence, for the blind listening check."""
+    con = engine.db()
+    row = con.execute("SELECT audio_path, result_json FROM chupke_turns WHERE id=?", [tid]).fetchone()
+    con.close()
+    path = clip_path(row and row["audio_path"])
+    parts = pieces(store.decode(row)["result"])
+    if n not in parts:
+        raise HTTPException(404, "No such sentence")
+    samples, rate = audio.read_wav(path.read_bytes())
+    a, b = max(0, parts[n]["start"] - 0.05), parts[n]["end"] + 0.1
+    return Response(to_wav(samples[int(a * rate):int(b * rate)], rate), media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/chupke/retest/{rid}/audio")
+def retest_audio(rid: int):
+    con = engine.db()
+    row = con.execute("SELECT audio_path FROM chupke_retests WHERE id=?", [rid]).fetchone()
+    con.close()
+    return FileResponse(clip_path(row and row["audio_path"]), media_type="audio/wav")
+
+
+@router.get("/api/chupke/turn/{tid}/retests")
+def retests(tid: str):
+    con = engine.db()
+    rows = [dict(r) for r in con.execute("SELECT id, kind, failed FROM chupke_retests WHERE turn_id=? ORDER BY id", [tid])]
+    con.close()
+    return rows
+
+
+@router.get("/api/chupke/report")
+def get_report(mode: Mode = "sarvam"):
+    return report.build(mode)
+
+
+@router.get("/api/chupke/report.md")
+def get_markdown(mode: Mode = "sarvam"):
+    return PlainTextResponse(report.markdown(report.build(mode)), media_type="text/markdown",
+                             headers={"Content-Disposition": f'attachment; filename="chupke-findings-{mode}.md"'})
+
+
+@router.get("/api/chupke/fixed")
+def fixed_price(mode: Mode, takes: int = 2, langs: str = "hindi,english"):
+    names = [x for x in langs.split(",") if x in engine.NORMAL]
+    if not names or not 1 <= takes <= 10:
+        raise HTTPException(422, "Pick a language and 1 to 10 takes")
+    clips = sum(len(engine.CAST[mode][x]) for x in names) * len(engine.FIXED) * takes
+    return dict(credits=engine.studio.fixed_cost(mode, names, takes), clips=clips)
+
+
+@router.post("/api/chupke/fixed")
+async def fixed(body: Fixed):
+    need(body.mode)
+    s = engine.studio
+    if s.fixed["running"]:
+        raise HTTPException(409, "The fixed test is already running.")
+    langs = sorted(set(body.langs))
+    if s.fixed_cost(body.mode, langs, body.takes) > body.credits + 0.01:
+        raise HTTPException(409, "The price has changed. Reload the page.")
+    s.fixed = dict(running=True, done=0, total=0, error=None)
+    s.background(s.run_fixed(body.mode, langs, body.takes))
+    return s.fixed
+
+
+@router.get("/api/chupke/ear")
+def next_ear(mode: Mode = "sarvam"):
+    """A random sentence nobody has labelled. The computer's answer is not sent, so it cannot influence anyone."""
+    con = engine.db()
+    done = {(r["turn_id"], r["part"]) for r in con.execute("SELECT turn_id, part FROM chupke_ears")}
+    rows = [store.decode(r) for r in con.execute("SELECT id, result_json FROM chupke_turns WHERE mode=? AND audio_path IS NOT NULL", [mode])]
+    con.close()
+    todo = by_state((r["id"], i, p["heard"]) for r in rows for i, p in pieces(r["result"]).items()
+                   if p["heard"] != "unclear" and p["end"] - p["start"] > (0.4 if i >= 0 else 0) and (r["id"], i) not in done)
+    if not todo:
+        return dict(turn=None, done=len(done))
+    tid, part, _ = random.choice(random.choice(list(todo.values())))  # a similar number of each kind
+    return dict(turn=tid, part=part, done=len(done))
+
+
+def by_state(items):
+    out = {}
+    for x in items:
+        out.setdefault(x[2], []).append(x)
+    return out
+
+
+@router.post("/api/chupke/ear")
+def save_ear(body: Ear):
+    con = engine.db()
+    try:
+        row = con.execute("SELECT result_json FROM chupke_turns WHERE id=?", [body.turn]).fetchone()
+        parts = pieces(store.decode(row)["result"]) if row else {}
+        if body.part not in parts:
+            raise HTTPException(404, "No such sentence")
+        if body.heard != "mixed" and (body.part < 0) != (body.heard in sounds.KINDS):
+            raise HTTPException(422, "That answer does not fit this clip")
+        part = parts[body.part]
+        # Where no shout was asked for, the computer only answers "whisper or full voice", so the person's answer is read the same way.
+        person = "normal" if body.heard == "shout" and part.get("asked") != "shout" else body.heard
+        store.insert(con, "chupke_ears", dict(turn_id=body.turn, part=body.part, person=person, machine=part["heard"]))
+    finally:
+        con.close()
+    return dict(ok=True)

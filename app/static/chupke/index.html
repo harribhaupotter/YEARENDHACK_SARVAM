@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chupke</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/chupke/game.css">
+<script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.min.js","three/addons/":"/static/vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+<p id="loading" role="status">Setting the scene…</p>
+<header>
+  <h1>Chupke</h1>
+  <nav id="scenes" aria-label="Scenes"></nav>
+  <a href="/chupke/findings">Findings</a>
+</header>
+
+<section id="meter" aria-label="Noise meter" hidden>
+  <svg viewBox="0 0 220 124" aria-hidden="true">
+    <path class="z w" d="M20 110A90 90 0 0 1 65 32"/><path class="z n" d="M70 29.3A90 90 0 0 1 150 29.3"/><path class="z s" d="M155 32A90 90 0 0 1 200 110"/>
+    <text x="22" y="52" text-anchor="middle">whisper</text><text x="110" y="13" text-anchor="middle">full voice</text><text x="199" y="52" text-anchor="middle">shout</text>
+    <g id="needle"><path d="M110 110L110 38"/></g><circle cx="110" cy="110" r="7"/>
+  </svg>
+  <output id="now">Listening</output>
+</section>
+
+<main>
+  <form id="desk">
+    <div id="brief"><h2></h2><p></p></div>
+    <label for="script" class="sr">What do you say?</label>
+    <textarea id="script" rows="2" maxlength="500" spellcheck="false"></textarea>
+    <div id="tips" role="alert"></div>
+    <div class="row">
+      <div class="group" role="group" aria-label="How to say this sentence">
+        <button type="button" data-tag="whisper">Whisper</button><button type="button" data-tag="shout">Shout</button><button type="button" data-tag="">Normal</button>
+      </div>
+      <div class="group" role="group" aria-label="Add a sound where the cursor is">
+        <button type="button" data-sound="LAUGH">Laugh</button><button type="button" data-sound="COUGH">Cough</button><button type="button" data-sound="CRY">Cry</button><button type="button" data-sound="SIGH">Sigh</button>
+      </div>
+      <label>Language <select id="lang"><option value="hindi">हिन्दी</option><option value="english">English</option></select></label>
+      <label>Voice <select id="voice"></select></label>
+      <label>Speed <select id="pace"><option value="0.8">Slow</option><option value="1" selected>Normal</option><option value="1.2">Quick</option><option value="1.5">Fast</option></select></label>
+      <label>Voice service <select id="mode"><option value="sarvam">Sarvam, live</option><option value="practice">Practice, free</option></select></label>
+      <button id="say" class="go">Say it</button>
+    </div>
+  </form>
+
+  <section id="play" hidden><ol id="lines"></ol><div id="strip" aria-hidden="true"><i></i></div></section>
+
+  <section id="result" hidden tabindex="-1">
+    <div class="verdict"><h2></h2><p id="why"></p><p id="again" role="status"></p>
+      <div class="row"><button id="retry" class="go">Try again</button><button id="next">Next scene</button><button id="replay">Hear it again</button></div></div>
+    <div class="cards"><section id="you"></section><section id="them"></section><section id="heard"></section></div>
+  </section>
+</main>
+<p id="fail" hidden></p>
+<script type="module" src="/static/chupke/game.js"></script>
+</body>
+</html>

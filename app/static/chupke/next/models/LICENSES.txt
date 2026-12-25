@@ -1,0 +1,27 @@
+# Character models
+
+`thief.bin` (with a second, party-guest look), `partner.bin`, `guard.bin` and `noble.bin` are derived from MakeHuman's core assets, which are
+released under **CC0 1.0** (public domain dedication, no attribution required).
+
+| What was used | Where it came from |
+|---|---|
+| Base mesh with its clothing, eye, eyelash and teeth helpers | `makehuman/data/3dobjs/base.obj` |
+| Body, face and expression targets | `makehuman/data/targets/**.target` |
+| Default skeleton and skin weights | `makehuman/data/rigs/default.mhskel`, `default_weights.mhw` |
+
+Source: https://github.com/makehumancommunity/makehuman (branch `master`, downloaded December 2026).
+Licence text: `LICENSE.md` in that repository, which places the core assets under CC0. The target and
+weight files carry their own CC0 notice too. MakeHuman's program code is AGPL; none of it is used here.
+
+Made for this project: the faces' blend of targets, all clothing, hair, turbans, moustaches, jewellery,
+cloth bones, colours, fabric patterns and every animation (`../character.js`).
+Nothing comes from Mixamo or any other library.
+
+## Rebuilding
+
+`source/` holds the scripts that write the `.bin` files (Python with NumPy):
+
+    python -I source/bake.py <folder with the MakeHuman files> <output folder>
+
+The input folder needs `base.obj`, `default.mhskel`, `default_weights.mhw` and the targets under `t/`,
+keeping their paths below `makehuman/data/targets/`.

@@ -1,0 +1,14 @@
+# Licences for `next/assets`
+
+All files here are derived from Poly Haven textures. Licence: **CC0 1.0** (public domain, no attribution needed).
+Checked at the source on 2026-12-26: https://polyhaven.com/license ("Our assets are all licensed as CC0").
+Downloads were 1K JPGs from Poly Haven's own API, and their MD5 sums matched.
+
+| File | Source | Changes |
+| --- | --- | --- |
+| `stone.jpg`, `stone_n.jpg`, `stone_r.jpg` | https://polyhaven.com/a/sandstone_blocks_08 | colour evened out and lightened, roughness halved in size, recompressed |
+| `grain.jpg`, `grain_n.jpg` | https://polyhaven.com/a/clay_plaster | desaturated and lightened, halved in size, recompressed |
+| `marble.jpg` | https://polyhaven.com/a/marble_01 | desaturated and lightened, recompressed |
+| `wood.jpg` | https://polyhaven.com/a/wood_table_worn | desaturated and lightened, halved in size, recompressed |
+
+Every other pattern (floor inlay, frescoes, carving, rug, curtains, leaves, sky, moon) is painted by `textures.js`.

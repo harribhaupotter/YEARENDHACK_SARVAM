@@ -1,0 +1,31 @@
+CREATE TABLE IF NOT EXISTS chupke_turns (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  mode TEXT NOT NULL,                -- sarvam | practice. Never mixed in a report
+  source TEXT NOT NULL,              -- game | fixed (the same lines for every voice) | calibration (taught sounds.py, so never reported)
+  model TEXT NOT NULL, level TEXT NOT NULL, lang TEXT NOT NULL, voice TEXT NOT NULL,
+  code TEXT, attempt INTEGER NOT NULL,
+  payload_json TEXT NOT NULL,        -- exact request body, never the key
+  request_id TEXT, warnings_json TEXT, error TEXT,
+  audio_path TEXT, duration_s REAL, total_ms REAL,
+  transcript TEXT, moments_json TEXT, result_json TEXT,
+  outcome TEXT, fault TEXT, kind TEXT
+);
+CREATE TABLE IF NOT EXISTS chupke_retests (
+  id INTEGER PRIMARY KEY,
+  turn_id TEXT NOT NULL REFERENCES chupke_turns(id),
+  kind TEXT NOT NULL,                -- same (identical request) | plain (same words, no tags)
+  failed INTEGER,                    -- NULL when it could not be judged
+  detail TEXT, request_id TEXT, audio_path TEXT, transcript TEXT
+);
+CREATE TABLE IF NOT EXISTS chupke_wishes (
+  id INTEGER PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  mode TEXT NOT NULL, tag TEXT NOT NULL, lang TEXT NOT NULL, level TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chupke_ears (
+  id INTEGER PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  turn_id TEXT NOT NULL REFERENCES chupke_turns(id), part INTEGER NOT NULL,
+  person TEXT NOT NULL, machine TEXT NOT NULL
+);

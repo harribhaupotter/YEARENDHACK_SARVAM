@@ -27,6 +27,53 @@ Live: `python -m runner run --live --max-credits 5 --prompt fin-otp-enhi`. Put t
 
 Filters: `--category financial_entities`, `--prompt fin-otp-enhi`. Control run: `--model NAME`, with its rate in `.env`.
 
+## Chupke, the stealth game
+
+Two thieves are inside a haveli at night. You write what one whispers to the other, a Sarvam voice says it, and the
+guards react to **how it was really said**. Open http://127.0.0.1:8001/chupke. Findings are at `/chupke/findings`.
+
+| Scene | What you must do | What it tests |
+|---|---|---|
+| Sleeping guard | Whisper one direction | Does `<whisper>` work at all? |
+| Long gallery | Whisper several sentences | How long does a whisper last? |
+| Distraction | Shout at the guard, then whisper to Meera | Can the voice switch inside one request? |
+| Secret code | Whisper four digits | Do numbers survive a whisper? |
+| Running out of time | Whisper before the guard returns | Does the style survive a time limit? |
+| The signal | Cough right after the guard looks at the moon | Does `[COUGH]` come exactly where it was written? |
+| The nobleman's joke | Laugh first, then speak normally | Is `[LAUGH]` a laugh, and does the voice recover? |
+| The fake ghost | Cry, speak, then sigh | Can one request hold `[CRY]` and `[SIGH]`? |
+
+**Who is to blame?** Each sentence is compared three ways: what the scene needs, what you asked for with tags, and what
+the audio really sounds like. If you asked for the wrong thing, you are caught. If the voice did the wrong thing, it is
+"Not your fault": the try is free, and the identical request is sent five more times to see if the problem repeats. If
+the evidence is mixed, nobody is blamed.
+
+**Two scores.** *Your direction*: right style 40, message complete 30, few words 20, few tries 10. *The voice*: speech that
+sounded as asked 60, key facts and words heard by Saaras 40.
+
+**How it hears a whisper.** `chupke/listen.py` takes five measurements (vocal-cord activity, how clean the pulse is,
+low against high energy, chest energy, pitch), each relative to the same voice speaking normally. Volume is not used.
+The weights were learned from the public Sarvam clips of [TagCheck](https://github.com/Alafedoyinsola/tagcheck) (MIT licence), and every voice was judged by
+weights that never heard it: 268 of 293 clips matched the requested style. Limits to know:
+
+- Those labels are the tags that were requested, not human opinions. Do the blind listening check on the findings page.
+- Only 6 shout clips were available, so shouts are the weakest part. When no shout was asked for, the game only decides
+  between a whisper and a full voice. It took a normal clip for a whisper once in 239.
+- A key fact that Saaras did not hear can be Saaras's mistake. Listen before reporting it.
+
+**How it hears a laugh, cry, sigh or cough.** `chupke/sounds.py` takes the word times from Saaras. Any other stretch of
+sound is not a word. Two open recognisers taught by human listeners, [YAMNet](https://huggingface.co/zeropointnine/yamnet-onnx)
+and [CED-small](https://huggingface.co/k2-fsa/sherpa-onnx-ced-small-audio-tagging-2024-04-19) (both Apache-2.0), say what it is. On voices
+they were not tuned on, they were sure about 118 of 153 sounds and right on 111 of those. Cries and sighs are often confused, so the
+ghost scene accepts either, while the findings keep the strict answer. The models (38 MB) are downloaded once, on first use.
+
+**Voices.** With a key in `.env`, the game uses Sarvam. "Practice voice" uses this Mac's own voices, costs nothing and
+works offline. It slips on purpose sometimes, and its results are never mixed with Sarvam's. `CHUPKE_MAX_CREDITS` stops the
+game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
+
+Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/engine.py` (turns, retests,
+fixed test), `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
+
 ## Live testing in the dashboard
 
 1. Record a line, or open a test case and choose **Test this case**.

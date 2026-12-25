@@ -11,7 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config
-from app import export, lab, live
+from app import chupke, export, lab, live
+from chupke.engine import studio
 from db import store
 from lab import engine
 
@@ -22,11 +23,13 @@ async def lifespan(_):
     yield
     await engine.close()
     await live.close_clients()
+    await studio.close()
 
 
 app = FastAPI(title="TTS-Fuzz", lifespan=lifespan)
 app.include_router(live.router)
 app.include_router(lab.router)
+app.include_router(chupke.router)
 app.mount("/static", StaticFiles(directory=config.ROOT / "app" / "static"), name="static")
 
 
@@ -36,7 +39,10 @@ async def same_origin(request, call_next):
     origin = request.headers.get("origin")
     if request.method != "GET" and origin and urlsplit(origin).netloc != request.headers.get("host"):
         return JSONResponse({"detail": "Cross-site request refused"}, 403)
-    return await call_next(request)
+    response = await call_next(request)
+    if request.url.path.startswith(("/static", "/chupke")):  # ask before reusing a page or script, so an update shows at once
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 HOSTS = ["localhost", "127.0.0.1", "testserver", *filter(None, os.getenv("ALLOWED_HOSTS", "").split(","))]

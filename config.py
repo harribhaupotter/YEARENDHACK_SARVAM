@@ -48,3 +48,4 @@ def rate(name):
     """Configured credit rate, or None when blank."""
     value = (os.getenv(name) or "").strip()
     return float(value) if value else None
+CHUPKE_CREDITS = float(os.getenv("CHUPKE_MAX_CREDITS") or 100)  # the game's own cap, inside TOTAL_CREDIT_BUDGET

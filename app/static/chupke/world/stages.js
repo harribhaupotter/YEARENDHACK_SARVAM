@@ -1,0 +1,161 @@
+// The three scenes with their own story: signal, party and ghost. Each says how people behave while the line
+// plays (act), what the guard on duty does (guard), and how it ends (end, with u running from 0 to 1).
+import * as THREE from 'three';
+
+const RIGHT = Math.PI / 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+const face = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+
+/** Puts c at share v of the way along a list of floor points, facing along it. */
+function walk(c, pts, v) {
+  const len = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), all = len.reduce((a, b) => a + b, 0) || 1;
+  let d = clamp(v) * all, i = 0;
+  while (i < len.length - 1 && d > len[i]) d -= len[i++];
+  const [a, b] = [pts[i], pts[i + 1]], t = len[i] ? Math.min(1, d / len[i]) : 1;
+  c.group.position.set(mix(a[0], b[0], t), 0, mix(a[1], b[1], t));
+  if (v > 0 && v < 1 && len[i] > 0.01) c.heading = Math.atan2(b[0] - a[0], b[1] - a[1]);
+}
+const at = (v) => [v.x, v.z];
+/** From where someone stands, by way of some points, through the door and out of sight. */
+function leave(w, c, from, via, v) {
+  const d = w.haveli.door;
+  walk(c, [at(from), ...via, [d.x, d.z + 0.5], [d.x, d.z - 2.2]], v);
+  c.group.visible = v < 0.99;
+}
+const speaks = (w) => w.isThinking || (w.line && !['silence', 'unclear'].includes(w.line.state));
+
+function caught(w, u) {
+  const T = w.thief, g = w.guards[0];
+  T.pose = u < 0.45 ? 'startled' : 'caught'; T.heading = mix(face(T.group.position, g.c.group.position), 0, 0.35);
+}
+
+export const STAGES = {
+  // A chat under the moon, so that Meera can slip past behind the guard.
+  signal: {
+    cues: ['look', 'go'], seconds: { success: 5.4, caught: 2.6, retry: 2.2 },
+    act(w) {
+      const T = w.thief, P = w.partner, [px, pz, ph] = w.L.partner, went = w.since('go');
+      if (w.calmPose) T.pose = speaks(w) ? 'chat' : 'stand';
+      T.heading = face(T.group.position, w.guards[0].c.group.position) - 0.4;
+      if (went < Infinity) { walk(P, [[px, pz], [1.1, -1.75], w.L.wait], went / 1.35); P.pose = 'crouch'; if (went > 1.35) P.heading = -0.7; }
+      else { P.pose = 'crouch'; P.heading = ph; P.group.position.x = px - (w.calm ? 0 : 0.07 * (1 + Math.sin(w.time * 0.9))); }
+    },
+    guard(w, g) {
+      const { c, spec } = g, end = w.ending?.outcome, look = w.since('look');
+      c.lift = 0; c.pose = 'guard';
+      if (end === 'caught' || end === 'retry') { const u = w.endAt; c.heading = u < 0.6 ? 1.15 : -1.2; g.mood.set('ask'); return; } // looks round
+      g.mood.set(null);
+      if (look < Infinity) { c.heading = -2.0 + 0.06 * Math.sin(w.time * 0.7); c.lift = 0.26 * ease(look / 0.6); return; } // the moon is over there
+      const glance = Math.sin(w.time * 0.75) > 0.72 ? 1.5 : 0; // checks over his shoulder now and then
+      c.heading = spec.h + glance; if (!speaks(w) && !glance && Math.sin(w.time * 0.5) > -0.2) c.pose = 'chat';
+    },
+    end(w, u, outcome, from) {
+      const T = w.thief, P = w.partner, [px, pz, ph] = w.L.partner;
+      if (outcome === 'success') {
+        w.swing(ease(u / 0.1) * (1 - ease((u - 0.97) / 0.03) * 0));
+        const mine = from[1].x > 1.5; P.pose = 'crouch'; leave(w, P, from[1], mine ? [] : [[1.1, -1.75]], (u - 0.04) / (mine ? 0.24 : 0.34));
+        if (u < 0.32) { T.pose = u > 0.07 && u < 0.27 ? 'bow' : 'stand'; T.heading = face(T.group.position, w.guards[0].c.group.position) - 0.35; T.group.position.copy(from[0]); }
+        else { T.pose = 'stand'; leave(w, T, from[0], [[-1.2, 1.15], [0.6, 1.0], [2.4, -0.7]], (u - 0.32) / 0.68); }
+        return;
+      }
+      walk(P, [at(from[1]), [px, pz]], u / 0.3); P.pose = 'crouch'; if (u > 0.3) P.heading = ph;
+      if (outcome === 'caught') caught(w, u); else { T.pose = 'stand'; }
+    },
+    eye: (w) => (w.since('go') < Infinity && !w.ending ? mix(w.L.focus, w.partner.group.position.x, 0.6) : w.L.focus),
+  },
+
+  // A nobleman tells a story; the thief has to be good company.
+  party: {
+    cues: ['amused', 'suspicious'], seconds: { success: 5.4, caught: 2.7, retry: 2.4 },
+    act(w) {
+      const T = w.thief, P = w.partner;
+      if (w.calmPose) T.pose = speaks(w) ? 'chat' : 'stand';
+      T.heading = face(T.group.position, w.noble.c.group.position) - 0.55; P.pose = 'stand'; P.heading = w.L.partner[2];
+      this.host(w);
+    },
+    host(w) {
+      const { c, mood } = w.noble, happy = w.since('amused'), sour = w.since('suspicious'), end = w.ending?.outcome, u = w.endAt, [, , h] = w.L.noble, thief = face(c.group.position, w.thief.group.position);
+      c.lift = 0; c.pose = 'listenSit'; c.heading = h + 0.45 * Math.sin(w.time * 0.45);
+      const angry = end === 'caught' || end === 'retry' || (!end && sour < happy);
+      mood.set(angry && end !== 'caught' ? 'ask' : null);
+      if (angry) { c.heading = thief + 0.2; c.lift = -0.3 * (end ? 1 : ease(sour / 0.5)); }
+      else if (end === 'success') { c.heading = u < 0.4 ? thief + 0.35 : RIGHT - 0.7; c.pose = u < 0.16 ? 'laughSit' : u < 0.5 ? 'clapSit' : 'listenSit'; }
+      else if (happy < 3.2) { c.heading = thief + 0.4; c.pose = happy < 1.5 ? 'laughSit' : 'clapSit'; }
+    },
+    guard(w, g, dt) {
+      const { c, spec } = g, end = w.ending?.outcome, wary = end === 'retry' || (!end && w.since('suspicious') < w.since('amused')), p = c.group.position, k = 1 - Math.exp(-dt * 3);
+      const [x, z] = wary ? spec.step : [spec.x, spec.z];
+      p.x += (x - p.x) * k; p.z += (z - p.z) * k; c.pose = 'guard'; c.lift = 0; g.mood.set(wary ? 'ask' : null);
+      c.heading = wary ? face(p, w.thief.group.position) + 0.2 : spec.h + 0.35 * Math.sin(w.time * 0.6);
+    },
+    end(w, u, outcome, from) {
+      const T = w.thief, P = w.partner;
+      this.host(w); P.pose = 'stand';
+      if (outcome === 'success') {
+        w.swing(ease((u - 0.18) / 0.12)); P.pose = 'stand'; leave(w, P, from[1], [], (u - 0.3) / 0.3);
+        if (u < 0.32) { T.group.position.copy(from[0]); T.pose = u > 0.08 && u < 0.26 ? 'bow' : 'stand'; T.heading = face(T.group.position, w.noble.c.group.position) - 0.4; }
+        else { T.pose = 'stand'; leave(w, T, from[0], [[-1.1, 0.35], [1.7, 0.3], [2.6, -1.0]], (u - 0.32) / 0.68); }
+      } else if (outcome === 'caught') caught(w, u);
+      else { T.pose = 'stand'; T.heading = face(T.group.position, w.noble.c.group.position) - 0.4; }
+    },
+    eye: (w) => w.L.focus,
+  },
+
+  // Two thieves, one pillar and a nervous guard.
+  ghost: {
+    cues: ['shiver'], closeup: [0.23, 0.45], seconds: { success: 6, caught: 2.6, retry: 2.4 },
+    act(w) {
+      const T = w.thief, P = w.partner;
+      if (w.calmPose) T.pose = speaks(w) ? 'speak' : 'crouch';
+      T.heading = RIGHT - 0.45; P.pose = 'crouch'; P.heading = RIGHT - 0.6;
+    },
+    guard(w, g) {
+      const { c, spec } = g, end = w.ending?.outcome, n = w.count('shiver'), age = w.since('shiver'), p = c.group.position, u = w.endAt;
+      c.lamp.visible = true; c.lift = 0;
+      if (end === 'success') return;
+      if (end) { c.pose = 'alert'; g.mood.set('ask'); c.heading = -RIGHT - 0.15; p.x = mix(g.from ??= p.x, spec.x - 1.5, ease(u / 0.85)); return; } // comes to look
+      g.from = null;
+      const back = spec.x + Math.min(1, 0.26 * n); p.x += (back - p.x) * 0.06;
+      const scared = age < 1.3 + 0.35 * n;
+      c.pose = scared ? 'shiver' : 'guard'; g.mood.set(scared ? 'ask' : null);
+      c.heading = scared ? -1.15 : -1.1 + 0.55 * Math.sin(w.time * 0.55) * (n ? 1.3 : 1);
+    },
+    light(w) { // lamps burn lower after every fright
+      const n = w.count('shiver'), age = w.since('shiver'), end = w.ending?.outcome;
+      if (end === 'success') return 0.3 + 0.9 * ease((w.endAt - 0.16) / 0.16);
+      const low = [1, 0.62, 0.4, 0.24][Math.min(3, n)], t = w.time;
+      return low * (age < 1.7 && !w.calm ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 31) * Math.sin(t * 12.7 + 1)) : 1);
+    },
+    veil(w) {
+      const n = w.count('shiver'), age = w.since('shiver'), howl = w.line && !w.ending && ['laugh', 'cry', 'sigh', 'cough'].includes(w.line.state) ? 0.3 : 0;
+      return Math.max(howl, age < 2 ? Math.sin(clamp(age / 2) * Math.PI) * Math.min(1, 0.55 + 0.2 * n) : 0);
+    },
+    end(w, u, outcome, from) {
+      const T = w.thief, P = w.partner, g = w.guards[0], c = g.c;
+      if (outcome !== 'success') {
+        if (outcome === 'caught') { caught(w, u); P.pose = 'startled'; } else { T.pose = P.pose = 'crouch'; }
+        return;
+      }
+      const x0 = g.from ??= c.group.position.x, run = clamp((u - 0.1) / 0.3), here = run < 1;
+      c.pose = u < 0.1 ? 'startled' : 'guard'; g.mood.set(here ? 'bang' : null);
+      if (u >= 0.1) { c.heading = RIGHT; c.group.position.set(mix(x0, 9.2, run), 0, mix(w.L.guards[0].z, 0.75, clamp(run * 4))); }
+      c.group.visible = c.staff.visible = c.lamp.visible = here;
+      w.swing(ease((u - 0.42) / 0.1));
+      if (u < 0.46) { for (const [q, p] of [[T, from[0]], [P, from[1]]]) { q.group.position.copy(p); q.heading = 0.5; q.pose = u > 0.2 ? 'celebrate' : 'crouch'; } return; }
+      T.pose = P.pose = 'crouch';
+      leave(w, P, from[1], [[2.5, -1.6]], (u - 0.46) / 0.46); leave(w, T, from[0], [[-1.3, -1.55], [2.5, -1.6]], (u - 0.5) / 0.5);
+    },
+    eye: (w) => w.L.focus,
+  },
+};
+
+/** Light and air of each scene. */
+const night = { hemi: ['#6f8cf0', '#3d2c4a', 1.25], fill: ['#a9b6ff', 1.3], moon: ['#a9c4ff', 6.5], lamp: 7.5, flame: '#ff9a45', alarm: 6, exposure: 1.15, fog: '#141d45', dust: ['#a9c4ff', '#ffc98a'] };
+export const MOODS = {
+  night,
+  court: { ...night, hemi: ['#7fa0ff', '#3a3050', 1.5], moon: ['#b4ccff', 8], lamp: 6, exposure: 1.18, dust: ['#d4ff8a', '#a9c4ff'] },
+  party: { ...night, hemi: ['#ffb98c', '#5a2a40', 0.95], fill: ['#ffd2b0', 1.35], moon: ['#9db4ff', 2], lamp: 4.8, flame: '#ff9c4a', exposure: 1.1, dust: ['#ffd98a', '#ff9f5a'] },
+  ghost: { ...night, hemi: ['#3f6fd0', '#16264e', 0.8], fill: ['#6f98f0', 0.55], moon: ['#8db6ff', 5.5], lamp: 1.5, alarm: 7, exposure: 0.95, fog: '#0c1838', dust: ['#8fc0ff', '#bfe0ff'] },
+};

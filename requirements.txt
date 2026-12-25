@@ -4,6 +4,7 @@ httpx
 websockets
 pyyaml
 numpy
+onnxruntime
 python-dotenv
 pytest
 # Optional local ASR: uv pip install faster-whisper
