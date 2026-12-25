@@ -1,0 +1,4 @@
+# All IDs are documented voices. First entry is the default.
+hindi: [simran_hi_assistant, ashok_hi_news]
+marathi: [mrunal_mr_narration, mukul_mr_stories]
+hinglish: [shubh_enhi_banking, ishita_enhi_companion]

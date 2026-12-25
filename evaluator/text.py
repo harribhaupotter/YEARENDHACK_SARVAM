@@ -1,0 +1,124 @@
+"""Script-aware normalisation, WER/CER, entity checks and loop detection."""
+import re
+import unicodedata
+from collections import Counter
+from difflib import SequenceMatcher
+from functools import cache
+from pathlib import Path
+
+import yaml
+
+DIGITS = {}
+for n, words in enumerate([
+    "शून्य ज़ीरो zero", "एक वन one", "दो दोन टू two", "तीन थ्री three", "चार फोर four",
+    "पाँच पांच पाच फाइव five", "छह छः छे सहा सिक्स six", "सात सेवन seven", "आठ एट eight", "नौ नऊ नाइन nine",
+]):
+    for word in words.split():
+        DIGITS[word] = str(n)
+
+
+def tokens(text):
+    """Lowercase words. Keeps Indic vowel signs, which \\w would strip."""
+    text = unicodedata.normalize("NFD", text).replace("\u093c", "")  # nukta: ज़ = ज
+    text = unicodedata.normalize("NFC", text).replace("ँ", "ं").lower()
+    text = re.sub(r"(?<=\d),(?=\d)", "", text)
+    out = []
+    for ch in text:
+        kind = unicodedata.category(ch)
+        if kind == "Nd":
+            out.append(str(unicodedata.digit(ch)))
+        elif kind[0] in "LMN":
+            out.append(ch)
+        elif kind != "Cf":  # drop joiners without splitting the word
+            out.append(" ")
+    return "".join(out).split()
+
+
+NORMAL_DIGITS = {tokens(k)[0]: v for k, v in DIGITS.items()}
+
+
+@cache
+def _aliases():
+    data = yaml.safe_load((Path(__file__).parent / "aliases.yaml").read_text())
+    return {tokens(v)[0]: tokens(k)[0] for k, variants in data.items() for v in variants}
+
+
+def words(text):
+    return [_aliases().get(t, t) for t in tokens(text)]
+
+
+def _find(toks, form):
+    """First (start, end) where form occurs. Digit strings may be split or spoken digit by digit."""
+    want = words(form)
+    if len(want) == 1 and want[0].isdigit():
+        nums = [NORMAL_DIGITS.get(t, t) for t in toks]
+        for i in range(len(nums)):
+            joined = ""
+            for j in range(i, len(nums)):
+                if not nums[j].isdigit():
+                    break
+                joined += nums[j]
+                if joined == want[0]:
+                    return i, j + 1
+                if not want[0].startswith(joined):
+                    break
+        return None
+    for i in range(len(toks) - len(want) + 1):
+        if toks[i:i + len(want)] == want:
+            return i, i + len(want)
+    return None
+
+
+def mask_entities(toks, entities):
+    """Replace each accepted spelling with one placeholder, and count what was found."""
+    toks, found = list(toks), {}
+    for n, e in enumerate(entities):
+        found[e["name"]] = 0
+        for form in sorted(e["accept"], key=lambda f: -len(tokens(f))):
+            while hit := _find(toks, form):
+                toks[hit[0]:hit[1]] = [f"\ue000{n}"]  # private-use marker, never in real text
+                found[e["name"]] += 1
+    return toks, found
+
+
+def distance(a, b):
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+    return row[-1]
+
+
+def loops(ref, hyp):
+    """Phrase repeated at least 3 more times than the script asks for."""
+    for n in (4, 3, 2, 1):
+        grams = lambda t: Counter(tuple(t[i:i + n]) for i in range(len(t) - n + 1))
+        want = grams(ref)
+        for gram, count in grams(hyp).most_common(5):
+            if count >= want[gram] + 3:
+                return " ".join(gram)
+    return None
+
+
+def compare(references, transcript, entities):
+    """Score against the closest reference, with entities masked on both sides."""
+    raw = words(transcript)
+    hyp, found = mask_entities(raw, entities)
+    best = None
+    for reference in references:
+        ref_raw = words(reference)
+        ref, _ = mask_entities(ref_raw, entities)
+        wer = distance(ref, hyp) / max(1, len(ref))
+        if best is None or wer < best["wer"]:
+            best = dict(wer=wer, ref=ref, ref_raw=ref_raw)
+    ref = best["ref"]
+    a, b = "".join(ref), "".join(hyp)
+    ops = SequenceMatcher(None, best["ref_raw"], raw, autojunk=False).get_opcodes()
+    tail = SequenceMatcher(None, ref, hyp, autojunk=False).get_opcodes()
+    missing_tail = tail[-1][2] - tail[-1][1] if tail and tail[-1][0] == "delete" else 0
+    return dict(
+        wer=best["wer"], cer=distance(a, b) / max(1, len(a)), found=found, missing_tail=missing_tail,
+        loop=loops(ref, hyp),
+        diff=[dict(op=op, ref=" ".join(best["ref_raw"][i:j]), hyp=" ".join(raw[k:l])) for op, i, j, k, l in ops],
+    )

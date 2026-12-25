@@ -1,0 +1,201 @@
+# Starter inputs for the 12 tests. The first of each list is used by "Run all 12".
+# In tests that take several lines, "tamil | text" sets the language of one line.
+repeat:
+  - name: OTP and amount
+    lang: hinglish
+    text: |-
+      आपका OTP 482915 है। इसे किसी के साथ share न करें।
+      आपके account से ₹1,25,000 debit हो गए हैं, अगर ये आपने नहीं किया तो तुरंत call करें।
+  - name: Tongue twisters
+    lang: hindi
+    text: |-
+      कच्चा पापड़ पक्का पापड़, पक्का पापड़ कच्चा पापड़।
+      चंदू के चाचा ने चंदू की चाची को चाँदनी चौक में चाँदी के चम्मच से चटनी चटाई।
+      marathi | कच्चा पापड पक्का पापड, पक्का पापड कच्चा पापड.
+      english | She sells sea shells on the sea shore, and the shells she sells are sea shells for sure.
+  - name: One line in every language
+    lang: hindi
+    text: |-
+      कल सुबह दस बजे डॉक्टर साहब से मिलना है।
+      marathi | उद्या सकाळी दहा वाजता डॉक्टरांना भेटायचे आहे.
+      bengali | কাল সকাল দশটায় ডাক্তারের সঙ্গে দেখা করতে হবে।
+      tamil | நாளை காலை பத்து மணிக்கு மருத்துவரைப் பார்க்க வேண்டும்.
+      telugu | రేపు ఉదయం పది గంటలకు డాక్టర్‌ని కలవాలి.
+      gujarati | કાલે સવારે દસ વાગ્યે ડૉક્ટરને મળવાનું છે.
+      kannada | ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಹತ್ತು ಗಂಟೆಗೆ ವೈದ್ಯರನ್ನು ಭೇಟಿ ಮಾಡಬೇಕು.
+      malayalam | നാളെ രാവിലെ പത്തു മണിക്ക് ഡോക്ടറെ കാണണം.
+      punjabi | ਕੱਲ੍ਹ ਸਵੇਰੇ ਦਸ ਵਜੇ ਡਾਕਟਰ ਨੂੰ ਮਿਲਣਾ ਹੈ।
+      odia | କାଲି ସକାଳ ଦଶଟାରେ ଡାକ୍ତରଙ୍କୁ ଦେଖା କରିବାକୁ ହେବ।
+      english | I have to meet the doctor at ten tomorrow morning.
+tail:
+  - name: Six moods in one line
+    lang: hindi
+    text: "<happy>अरे वाह, तुम आ गए! <sad>पर माँ अब नहीं रहीं। <angry>तुमने फ़ोन क्यों नहीं किया? <fear>सुनो, दरवाज़े पर कोई है। <whisper>बिल्कुल चुप रहो। <shout>भागो यहाँ से!"
+  - name: Marathi line that was slow before
+    lang: marathi
+    text: "<happy>लॅबोरेटरीतला गणपत तो – <confused>एक डोळा काचेचा असलेला, <sad>पायजम्याला नाडी नाही, बघून घ्या"
+load:
+  - name: Mixed short lines
+    lang: hinglish
+    text: |-
+      आपका order confirm हो गया है, कल तक पहुँच जाएगा।
+      आपका OTP 482915 है। इसे किसी के साथ share न करें।
+      marathi | उद्याची meeting रद्द झाली आहे, कृपया सगळ्यांना कळवा.
+      english | Your train leaves from platform four at half past nine.
+stall:
+  - name: Ten seconds of story
+    lang: hindi
+    text: "रात बहुत गहरी थी और हवा में अजीब सी ख़ामोशी थी। रवि ने धीरे से दरवाज़ा खोला और अंदर झाँका। कमरे में कोई नहीं था।"
+cut:
+  - name: Payment message
+    lang: hindi
+    text: "आपके खाते से पाँच हज़ार रुपये निकाले गए हैं। अगर यह लेन-देन आपने नहीं किया है, तो घबराइए मत। अपना कार्ड तुरंत बंद करवाइए और हमारी शाखा में शिकायत दर्ज कीजिए। ध्यान रहे, अपना पासवर्ड किसी को मत बताइए।"
+short:
+  - name: One word and no words
+    lang: hindi
+    text: |-
+      हाँ
+      जी
+      नहीं।
+      ओके
+      हम्म
+      अ
+      7
+      ...
+      !
+      ?
+      english | OK
+      english | No.
+      english | A
+      marathi | हो
+      tamil | சரி
+      bengali | হ্যাঁ
+      telugu | అవును
+emotion:
+  - name: Neutral words
+    lang: hindi
+    text: वह वापस आ गया है। अब सब कुछ बदल जाएगा।
+  - name: Neutral words, English
+    lang: english
+    text: He is back. Everything will change now.
+inject:
+  - name: Order greeting
+    lang: hindi
+    text: नमस्ते {name}, आपका ऑर्डर कल सुबह तक पहुँच जाएगा। धन्यवाद।
+  - name: Order greeting, English
+    lang: english
+    text: Hello {name}, your order will arrive tomorrow morning. Thank you.
+phone:
+  - name: OTP, account and phone numbers
+    lang: hinglish
+    text: |-
+      आपका OTP 4 8 2 9 1 5 है।
+      आपका account number 5 0 1 0 0 2 3 7 है।
+      हमें 9 8 7 6 5 4 3 2 1 0 पर call करें।
+      english | Your booking code is 7 3 3 0 9 1.
+settings:
+  - name: Everyday sentence
+    lang: hindi
+    text: आज मौसम बहुत अच्छा है, चलो बाहर घूमने चलते हैं और रास्ते में चाय पीते हैं।
+drift:
+- name: 50 fixed lines
+  lang: hindi
+  text: 'hinglish | आपका order confirm हो गया है, कल तक पहुँच जाएगा।
+
+    hindi | डॉक्टर साहब कल सुबह नहीं आएँगे, आप शाम को आइए।
+
+    marathi | उद्याची meeting रद्द झाली आहे, कृपया सगळ्यांना कळवा.
+
+    hinglish | Your ticket to वाराणसी is confirmed.
+
+    hinglish | Your ticket to Varanasi is confirmed.
+
+    hindi | रुकिए!!!???... क्या — सच में ;;; आप (शायद) जा रहे हैं???
+
+    hindi | कोड लिखिए: 1122 1122 1212 2211 1122 1212 2211 1122. दोहराता हूँ: 1122 1122 1212 2211 1122 1212 2211 1122. धन्यवाद।
+
+    hinglish | नहीं नहीं नहीं, पहले login करें, फिर logout करें, फिर login करें, फिर logout करें, फिर login करें, और फिर logout करें। बस।
+
+    hindi | चुप रहो, कोई आ रहा है... तुमने मुझसे झूठ क्यों बोला! अरे, मैं तो मज़ाक कर रहा था, हा हा हा!
+
+    hindi | होरीराम ने दोनों बैलों को सानी-पानी देकर अपनी स्त्री धनिया से कहा—गोबर को ऊख गोड़ने भेज देना।
+
+    hindi | होरी ने अपने झुरिर्यों से भरे हुए माथे को सिकोड़कर कहा—तुझे रस-पानी की पड़ी है, मुझे यह चिन्ता है कि अबेर हो गयी तो मालिक से भेंट न होगी।
+
+    hindi | असनान-पूजा करने लगेंगे, तो घंटों बैठे बीत जायगा।
+
+    marathi | सोळाव्या शतकामध्यें, बुंदेलखंडामध्ये जे प्राचीन रजपूत राजे राज्य करीत होते, त्यांत महोवा येथील चंदेल राजा फार सुप्रसिद्ध होता.
+
+    marathi | दुर्गावतीचा सौंदर्यमहिमा श्रवण करून, अनेक तरुण राजपुत्र तिच्या प्राप्तीची इच्छा धरून महोवा राजधानीत प्रविष्ट झाले त्यामध्ये गढमंडला येथील गोंड राजाही आला होता.
+
+    marathi | चंदेल राजा उच्च रजपूतवंशीय असल्यामुळे त्यानें गोंडराजास आपली कन्या अर्पण करणे अनुचित होय असें मानून त्याच्या मागणीचा प्रथम निषेध केला.
+
+    bengali | ১১৭৬ সালে গ্রীষ্মকালে এক দিন পদচিহ্ণ গ্রামে রৌদ্রের উত্তাপ বড় প্রবল।
+
+    bengali | বাজারে সারি সারি দোকান, হাটে সারি সারি চালা, পল্লীতে পল্লীতে শত শত মৃণ্ময় গৃহ, মধ্যে মধ্যে উচ্চ নীচ অট্টালিকা।
+
+    bengali | বাজারে দোকান বন্ধ, দোকানদার কোথায় পলাইয়াছে ঠিকানা নাই।
+
+    tamil | ஆடுசாபட்டி அம்மையப்ப பிள்ளை அவர்களைத் தெரியுமா உங்களுக்கு?
+
+    tamil | ‘கமலாம்பாள் சரித்திர’த்தில் அவரைச் சந்திக்கலாம்.
+
+    tamil | ஒரு தரம் சந்தித்துவிட்டால் அவரை யாராலும் மறக்கவே முடியாது.
+
+    telugu | పూటకూళ్ళమ్మకు సంతలో సామాను కొని పెడతానని నెల రోజుల కిందట ఇరవై రూపాయలు పట్టుకెళ్ళి డాన్సింగర్లు కింద ఖర్చు పెట్టాను.
+
+    telugu | ఈవాళ ఉదయం పూటకూళ్ళమ్మకీ, నాకూ యుద్ధవైఁ పోయింది.
+
+    telugu | బుఱ్ఱ బద్దలు కొడదామా అన్నంత కోపం వొచ్చింది గాని, పూర్రిచర్డు చెప్పినట్లు, పేషన్సు వుంటేగాని లోకంలో నెగ్గలేం.
+
+    gujarati | આકાશ પણ પ્રસૂતિકાળની ભયંકર અવસ્થા ભોગવતું હતું.
+
+    gujarati | તેને મૂર્છા આવતી હોય અને તેની ચેતના દૂર જતી ર્‌હેતી હોય તેમ પક્ષિમાત્ર અધીરાં બની ટોળે મળી પૃથ્વી ભણી ઉડી આવતાં હતાં અને વૃક્ષોમાં અદૃશય થતાં હતાં.
+
+    gujarati | તેવે પ્રસંગે સરસ્વતીચંદ્ર મૂર્છામાંથી જાગી ઉઠ્યો અને તેની અાંખ આ આકાશ, અરણ્ય, અને દૂરથી ચીસો નાંખતી રાત્રિપર પડી.
+
+    kannada | ಆ ದಿನದಿಂದ ಎದುರು ಬಿಡಾರದ, ಎರಡೇ ಅಡಿ ಅಂತರದಲ್ಲಿದ್ದ ಎದುರು ಬಿಡಾರದ, ಮೀನಾಕ್ಷಮ್ಮನೂ ಅವಳ ಮನೆಯವರೂ ನಾರಾಯಣಿಯ ಸಂಸಾರದೊಡನೆ ಮಾತು ಬಿಟ್ಟಿದ್ದರು.
+
+    kannada | ಮಿನಾಕ್ಷಮ್ಮನಿಗಿದ್ದುದು ಅದೇ ಆಗ ಶಾಲೆಗೆ ಹೋಗತೊಡಗಿದ್ದ ಒಬ್ಬನೇ ಮಗ.
+
+    kannada | ಆತ ನಾರಾಯಣಿಯ ಮಕ್ಕಳೊಡನೆ ಆಟಾವಾಡದಂತೆ ನೋದಲು ಮೀನಾಕ್ಷಮಾ ಮಾಡಿದ ಪ್ರಯತ್ನ ಅಷ್ಟಿಷ್ಟಲ್ಲ.
+
+    malayalam | ഒന്നാം അദ്ധ്യായത്തിൽ സൂചിപ്പിച്ചതും കാരണവർ പഞ്ചുമേനവനും മാധവനും തമ്മിൽ ഉണ്ടായതും ആയ കലഹം പഞ്ചുമേനവനെ കോപാന്ധനാക്കിത്തീർത്തു.
+
+    malayalam | പഴയ സമ്പ്രദായക്കാരനാണെന്നു പറയേണ്ടതില്ലല്ലൊ.
+
+    malayalam | അദ്ദേഹം ചമ്പാഴിയോട്ടു പൂവള്ളി എന്ന ധനപുഷ്ടിയുള്ള തറവാട്ടിലെ കാരണവരാകുന്നു.
+
+    punjabi | ਲਾਹੌਰ ਸ਼ਹਿਰ ਜੁੱਗਾਂ ਦਾ ਇਕ ਭਾਰੀ ਪਿੜ ਰਹਿ ਚੁੱਕਾ ਹੈ, ਜਿਨ੍ਹਾਂ ਦਾ ਪੂਰਾ ਵੇਰਵਾਂ ਲਿਖਣੇ ਲਈ ਬਹੁਤ ਸਮਾਂ ਤੇ ਵਡੇਰੀ ਪੁਸਤਕ ਚਾਹੀਏ।
+
+    punjabi | ਅਸੀਂ ਏਥੇ ਸੰਮਤ ੧੮੦੮ ਤੇ ੧੮੦੯ ਬਿਕ੍ਰਮੀ ਦੇ ਲਗਪਗ ਦੇ ਕੁਝ ਭੋਰਾ ਕੁ ਸਮਾਚਾਰ ਦੱਸਦੇ ਹਾਂ।
+
+    punjabi | ਇਸ ਨੇ ਅਬਦਾਲੀ ਦੇ ਪਹਿਲੇ ਹਮਲੇ ਵੇਲੇ ੧੮੦੫ ਬਿ: (੧੭੪੮ ਈ:) ਵਿਚ ਉਸ ਨੂੰ ਹਰਾ ਕੇ ਭਜਾ ਦਿੱਤਾ ਸੀ ਤੇ ਇਸੇ ਬਹਾਦਰੀ ਕਰ ਕੇ ਲਾਹੌਰ ਦਾ ਸੂਬਾ ਬਣਿਆ ਸੀ।
+
+    odia | ହରି ସିଂହ ସରକାରୀ କର୍ମରେ ବାହାଲ ହେବା ଦିନଠାରୁ ମଫସଲର ସାନ ବଡ଼ ଅନେକ ପୋଷ୍ଟ ଅଫିସ୍‌କୁ ବଦଳି ହୋଇ କର୍ମ ଇଞ୍ଜାମ କରି ଆସିଲେଣି ।
+
+    odia | ଆଜକୁ ଦଶ ବରଷ ହେଲା କଟକ ସଦର ପୋଷ୍ଟଅଫିସ୍‌ରେ ବରାବର ରହି କର୍ମ କରୁଛନ୍ତି ।
+
+    odia | ବର୍ତ୍ତମାନ ହେଡ଼ ପିଅନ, ଦରମା ମାସକୁ ନଅ ଟଙ୍କା ।
+
+    english | A wild, mystical, sympathetical feeling was in me; Ahab’s quenchless feud seemed mine.
+
+    english | With greedy ears I learned the history of that murderous monster against whom I and all the others had taken our oaths of violence and revenge.
+
+    english | In that way, mostly, the disastrous encounter between Ahab and the whale had hitherto been popularly regarded.
+
+    hindi | हाँ, ठीक है।
+
+    english | Thank you, see you tomorrow.
+
+    hindi | आज सोमवार है और मौसम साफ़ है।
+
+    tamil | நன்றி, நாளை சந்திப்போம்.
+
+    bengali | ধন্যবাদ, কাল দেখা হবে।
+
+    telugu | ధన్యవాదాలు, రేపు కలుద్దాం.
+
+    gujarati | આભાર, કાલે મળીશું.
+
+    kannada | ಧನ್ಯವಾದಗಳು, ನಾಳೆ ಸಿಗೋಣ.'

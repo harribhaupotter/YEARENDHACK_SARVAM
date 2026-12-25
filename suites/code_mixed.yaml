@@ -1,0 +1,59 @@
+category: code_mixed
+title: Code-Mixed & Romanized Stress
+# Prompts sharing a pair are the same sentence. Compare native with roman.
+prompts:
+  - id: mix-order-native
+    pair: order
+    variant: native
+    lang: hinglish
+    basis: documented_rule
+    text: "आपका order confirm हो गया है, कल तक पहुँच जाएगा।"
+  - id: mix-order-roman
+    pair: order
+    variant: roman
+    lang: hinglish
+    basis: admitted_weakness
+    text: "Aapka order confirm ho gaya hai, kal tak pahunch jayega."
+    references: ["आपका order confirm हो गया है कल तक पहुँच जाएगा"]
+  - id: mix-doctor-native
+    pair: doctor
+    variant: native
+    lang: hindi
+    basis: documented_rule
+    text: "डॉक्टर साहब कल सुबह नहीं आएँगे, आप शाम को आइए।"
+  - id: mix-doctor-roman
+    pair: doctor
+    variant: roman
+    lang: hindi
+    basis: admitted_weakness
+    text: "Doctor sahab kal subah nahi aayenge, aap shaam ko aaiye."
+    references: ["डॉक्टर साहब कल सुबह नहीं आएँगे आप शाम को आइए"]
+  - id: mix-meeting-native
+    pair: meeting
+    variant: native
+    lang: marathi
+    basis: documented_rule
+    text: "उद्याची meeting रद्द झाली आहे, कृपया सगळ्यांना कळवा."
+  - id: mix-meeting-roman
+    pair: meeting
+    variant: roman
+    lang: marathi
+    basis: admitted_weakness
+    text: "Udyachi meeting radda zali aahe, krupaya saglyanna kalva."
+    references: ["उद्याची meeting रद्द झाली आहे कृपया सगळ्यांना कळवा"]
+  - id: mix-place-native
+    pair: place
+    variant: native
+    lang: hinglish
+    basis: documented_rule
+    text: "Your ticket to वाराणसी is confirmed."
+    entities:
+      - {name: place, accept: ["वाराणसी", "Varanasi"]}
+  - id: mix-place-roman
+    pair: place
+    variant: roman
+    lang: hinglish
+    basis: admitted_weakness
+    text: "Your ticket to Varanasi is confirmed."
+    entities:
+      - {name: place, accept: ["वाराणसी", "Varanasi"]}

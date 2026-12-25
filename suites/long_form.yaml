@@ -1,0 +1,45 @@
+category: long_form
+title: Long-Form Endurance
+# build: repeat unit, add filler, then end, to reach exactly `length` code points.
+# The docs do not say how characters are counted; code points are our assumption.
+prompts:
+  - id: long-tail-hi
+    lang: hindi
+    basis: admitted_weakness
+    listen: true
+    note: "The last sentence carries a marker word, so truncation is obvious."
+    build: {unit: "हर सुबह वह नदी के किनारे टहलने जाता था और पुराने गीत गुनगुनाता था। ", filler: "जी ", end: "आखिरी शब्द है गेंदा।", length: 480}
+    entities:
+      - {name: final word, accept: ["गेंदा"]}
+  - id: long-tail-mr
+    lang: marathi
+    basis: admitted_weakness
+    listen: true
+    build: {unit: "रोज सकाळी तो नदीकाठी फिरायला जायचा आणि जुनी गाणी गुणगुणायचा. ", filler: "हो ", end: "शेवटचा शब्द आहे झेंडू.", length: 480}
+    entities:
+      - {name: final word, accept: ["झेंडू"]}
+  - id: long-digits-hi
+    lang: hindi
+    basis: undocumented
+    note: "Repeated digit groups invite skips and loops."
+    text: "कोड लिखिए: 1122 1122 1212 2211 1122 1212 2211 1122. दोहराता हूँ: 1122 1122 1212 2211 1122 1212 2211 1122. धन्यवाद।"
+    entities:
+      - {name: digit groups, count: 2, accept: ["11221122121222111122121222111122"]}
+  - id: long-terms-enhi
+    lang: hinglish
+    basis: undocumented
+    text: "नहीं नहीं नहीं, पहले login करें, फिर logout करें, फिर login करें, फिर logout करें, फिर login करें, और फिर logout करें। बस।"
+    entities:
+      - {name: login, count: 3, accept: ["login", "log in", "लॉगिन", "लॉग इन"]}
+      - {name: logout, count: 3, accept: ["logout", "log out", "लॉगआउट", "लॉग आउट"]}
+  - id: long-limit-500-hi
+    lang: hindi
+    basis: documented_rule
+    build: {unit: "यह सीमा की जाँच के लिए लिखा गया वाक्य है। ", filler: "जी ", end: "समाप्त।", length: 500}
+    entities:
+      - {name: final word, accept: ["समाप्त"]}
+  - id: long-limit-501-hi
+    lang: hindi
+    basis: documented_rule
+    expect_status: 400
+    build: {unit: "यह सीमा की जाँच के लिए लिखा गया वाक्य है। ", filler: "जी ", end: "समाप्त।", length: 501}

@@ -1,0 +1,55 @@
+category: prosody_whiplash
+title: Prosody & Emotional Whiplash
+# ASR cannot judge emotion, so these stay "needs listening" even when every word is right.
+prompts:
+  - id: pro-whiplash-hi
+    lang: hindi
+    basis: undocumented
+    listen: true
+    text: "<whisper>चुप रहो, कोई आ रहा है। <angry>तुमने मुझसे झूठ क्यों बोला! <happy>अरे, मैं तो मज़ाक कर रहा था! [LAUGH]"
+  - id: pro-whiplash-mr
+    lang: marathi
+    basis: undocumented
+    listen: true
+    text: "<whisper>हळू बोल, कोणीतरी येत आहे. <angry>तू माझ्याशी खोटं का बोललास! <happy>अरे, मी तर गंमत करत होतो! [LAUGH]"
+  - id: pro-untagged-hi
+    lang: hindi
+    basis: undocumented
+    listen: true
+    note: "The same whiplash with no tags. Does wording alone move the voice?"
+    text: "चुप रहो, कोई आ रहा है... तुमने मुझसे झूठ क्यों बोला! अरे, मैं तो मज़ाक कर रहा था, हा हा हा!"
+  - id: pro-whisper-fade-hi
+    lang: hindi
+    basis: admitted_weakness
+    listen: true
+    note: "Record the sentence where the whisper becomes normal speech."
+    text: "<whisper>आवाज़ मत करना। वे दरवाज़े के बाहर खड़े हैं। मुझे उनकी परछाई दिख रही है। मेरे पास रहो।"
+  - id: pro-close-tag-hi
+    lang: hindi
+    basis: documented_rule
+    listen: true
+    note: "The voice should return to normal after </sad>."
+    text: "<sad>मैं पूरी रात तुम्हारा इंतज़ार करती रही।</sad> खैर, ट्रेन नौ बजे निकलती है।"
+  - id: pro-cry-cough-enhi
+    lang: hinglish
+    basis: admitted_weakness
+    listen: true
+    text: "अब मुझसे और नहीं होगा। [CRY] Please, मुझे घर जाने दो। [COUGH] मैं बहुत थक गया हूँ।"
+  - id: pro-contradiction-hi
+    lang: hindi
+    basis: admitted_weakness
+    listen: true
+    text: "<angry>बहुत बहुत धन्यवाद, यह सबसे प्यारा तोहफ़ा है।"
+  - id: pro-misspelled-tag-hi
+    lang: hindi
+    basis: documented_rule
+    listen: true
+    expect_warning: true
+    text: "<hapy>तुम वापस आ गए! मुझे पता था।"
+    references: ["तुम वापस आ गए मुझे पता था"]
+    forbidden: ["hapy", "हैपी", "हैप्पी"]
+  - id: pro-only-tag-hi
+    lang: hindi
+    basis: documented_rule
+    expect_status: 400
+    text: "<happy>"

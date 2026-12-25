@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TTS-Fuzz</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body><main>
+<div class="bar"><h1>TTS-Fuzz</h1><a class="btn" href="/lab">12 tests</a><a class="btn" href="/arena">Arena</a><select id="run" aria-label="Run"></select><a class="btn" id="export">Export bug cards</a></div>
+<div id="mock" hidden><strong>Simulated data.</strong> The mock client made these beeps and faults. Nothing here describes the real model.</div>
+<section id="live"><h2>Test the New TTS model with your voice</h2>
+<p>Speak a line, check the text, then send it to the real model. <span id="credits"></span></p>
+<div id="free"></div></section>
+<div id="empty" hidden><h2>No runs yet</h2><p>Send a live test above, or run <code>python -m runner run</code> and reload.</p></div>
+<div id="body" hidden>
+<div class="stats" id="stats"></div>
+<h2>Where it fails</h2>
+<p>Share of scored clips that failed. Select a cell to see its clips.</p>
+<div class="bar" id="axis"></div>
+<div class="scroll"><table class="heat" id="heat"></table></div>
+<div class="key" id="key"></div>
+<h2 id="title"></h2>
+<div class="bar" id="filter"></div>
+<div id="items"></div>
+<h2>Speed</h2>
+<p>Time to first audio and jitter need streaming runs. With few clips, P99 is close to the slowest one.</p>
+<div class="scroll"><table class="lat" id="lat"></table></div>
+</div>
+<section id="library"><h2>Test cases</h2>
+<p>Pick a case to test it live. Results are saved under the live tests run.</p>
+<div class="bar" id="kinds"></div><div id="cases"></div>
+<div class="bar" style="margin-top:20px"><button class="primary" id="add">Add test case</button></div></section>
+</main>
+<datalist id="voices"></datalist><dialog id="confirm"></dialog><dialog id="newcase"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,p={},...kids)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(p))k in e?e[k]=v:e.setAttribute(k,v);e.append(...kids);return e};
+const NAMES={financial_entities:"Money and entities",code_mixed:"Code-mixed and romanized",prosody_whiplash:"Prosody and emotion",llm_artifacts:"LLM formatting",long_form:"Long-form"};
+const COLOR={P0:"--crit",P1:"--serious",P2:"--warn",pass:"--good"};
+const LABEL={P0:"P0 critical",P1:"P1 pronunciation or UX",P2:"P2 polish",pass:"Pass",listen:"Needs listening",unscored:"Not scored"};
+const SHOW={fail:"Failures",listen:"Needs listening",unscored:"Not scored",pass:"Passes"};
+let data,axis="lang",cell=null,show="fail";
+const tag=r=>r.severity||r.outcome||"unscored",fmt=(n,d=0)=>n==null?"n/a":n.toLocaleString("en-IN",{maximumFractionDigits:d});
+const failed=r=>r.outcome==="fail"&&r.verdict!=="rejected";
+const step=x=>x===0?0:Math.min(4,Math.ceil(x*4));
+const toggle=(label,on,fn)=>el("button",{onclick:fn,"aria-pressed":on},label);
+
+async function load(id,keep){
+  const res=await fetch("/api/runs/"+encodeURIComponent(id));
+  if(!res.ok)return;
+  data=await res.json();if(!keep){cell=null;show=["fail","listen","pass"].find(k=>data.results.some(r=>r.outcome===k))||"fail"}
+  $("mock").hidden=data.run.mode!=="mock";$("export").href=`/api/runs/${encodeURIComponent(id)}/export.md`;draw();
+}
+function draw(){
+  const rows=data.results,scored=rows.filter(r=>r.outcome&&r.outcome!=="unscored"),count=f=>rows.filter(f).length;
+  $("stats").replaceChildren(...[[rows.length,"clips"],[scored.length?Math.round(100*scored.filter(failed).length/scored.length)+"%":"n/a","of scored clips failed"],
+    [count(r=>failed(r)&&r.severity==="P0"),"P0 critical"],[count(r=>r.outcome==="listen"),"need listening"],[count(r=>r.outcome==="unscored"),"not scored"],[fmt(data.credits,1),data.run.mode==="mock"?"simulated credits":"credits"]]
+    .map(([n,l])=>el("div",{},el("b",{},String(n)),l)));
+  $("axis").replaceChildren(...[["lang","By language"],["speaker","By speaker"]].map(([k,l])=>toggle(l,axis===k,()=>{axis=k;cell=null;draw()})));
+  const cols=[...new Set(rows.map(r=>r[axis]))].sort(),cats=Object.keys(NAMES).filter(c=>rows.some(r=>r.category===c));
+  $("heat").replaceChildren(el("tr",{},el("th"),...cols.map(c=>el("th",{scope:"col"},c))),...cats.map(cat=>el("tr",{},el("th",{scope:"row"},NAMES[cat]),...cols.map(col=>{
+    const all=rows.filter(r=>r.category===cat&&r[axis]===col),s=all.filter(r=>r.outcome&&r.outcome!=="unscored"),f=s.filter(failed);
+    if(!all.length)return el("td");
+    const p0=f.filter(r=>r.severity==="P0").length,on=cell&&cell[0]===cat&&cell[1]===col;
+    const text=s.length?`${f.length} of ${s.length}`:"not scored",sub=p0?`${p0} P0`:"";
+    return el("td",{},el("button",{className:"b"+(s.length?step(f.length/s.length):0),"aria-pressed":!!on,title:`${NAMES[cat]}, ${col}\n${text} failed${sub?", "+sub:""}\n${all.filter(r=>r.outcome==="listen").length} need listening`,
+      onclick:()=>{cell=on?null:[cat,col];draw();$("title").scrollIntoView({block:"start"})}},text,el("small",{},sub)));
+  }))));
+  $("key").replaceChildren(...["None failed","Up to 25%","Up to 50%","Up to 75%","Over 75%"].map((l,i)=>el("span",{},el("i",{className:"b"+i}),l)));
+  $("lat").replaceChildren(el("tr",{},...["","Clips","P50","P95","P99"].map(t=>el("th",{},t))),...Object.entries(data.latency).map(([k,v])=>el("tr",{},el("th",{scope:"row"},k),...(v?[v.n,fmt(v.p50,2),fmt(v.p95,2),fmt(v.p99,2)]:["0","n/a","n/a","n/a"]).map(t=>el("td",{},String(t))))));
+  items();
+}
+function items(){
+  const inCell=data.results.filter(r=>!cell||r.category===cell[0]&&r[axis]===cell[1]);
+  $("title").textContent=cell?`${NAMES[cell[0]]}, ${cell[1]}`:"All clips";
+  $("filter").replaceChildren(...Object.entries(SHOW).map(([k,l])=>toggle(`${l} (${inCell.filter(r=>(r.outcome||"unscored")===k).length})`,show===k,()=>{show=k;items()})));
+  const list=inCell.filter(r=>(r.outcome||"unscored")===show).sort((a,b)=>tag(a).localeCompare(tag(b))||(b.wer||0)-(a.wer||0));
+  $("items").replaceChildren(...(list.length?list.map(card):[el("p",{},"No clips in this group.")]));
+}
+function card(r,after=()=>load(data.run.id,true)){
+  const live=r.source==="dashboard";
+  const p=r.prompt,side=k=>r.diff?r.diff.flatMap(d=>d[k]?[d.op==="equal"?d[k]:el(k==="ref"?"del":"ins",{},d[k])," "]:[]):[k==="ref"?(p.expect_status===200||p.expect_status==null?p.references[0]:"HTTP "+p.expect_status):(r.error||r.asr_error||"No transcript")];
+  const t=tag(r),facts=[`HTTP ${r.http_status}`,`WER ${r.wer==null?"n/a":Math.round(r.wer*100)+"%"}`,`first audio ${fmt(r.ttfa_ms)} ms`,`total ${fmt(r.total_ms)} ms`,`RTF ${fmt(r.rtf,2)}`,`length ${fmt(r.duration_s,1)} s`];
+  const verdict=live?decide(r,after):el("div",{className:"bar"},...[["confirmed","Confirm by ear"],["rejected","Not a bug"]].map(([v,l])=>toggle(l,r.verdict===v,async()=>{
+    const next=r.verdict===v?"unreviewed":v;
+    const res=await fetch(`/api/results/${r.id}/verdict`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({verdict:next})});
+    if(res.ok){r.verdict=next;draw()}})));
+  return el("article",{className:"item"},
+    el("header",{},el("span",{className:"sev"},el("i",{style:`background:var(${COLOR[t]||"--mute"})`}),LABEL[t]),el("strong",{},p.name||r.prompt_id),el("span",{},`${r.speaker}, take ${r.take}, ${p.basis.replaceAll("_"," ")}`)),
+    el("div",{className:"two"},el("div",{},el("h4",{},"Input text"),p.text),el("div",{},el("h4",{},"Expected speech"),...side("ref")),el("div",{},el("h4",{},"Heard by the transcriber"),...side("hyp"))),
+    live&&r.verdict==="unreviewed"&&r.duration_s?el("p",{className:"note"},r.asr_error?"Automatic checks could not finish: "+r.asr_error:r.findings?.length?"Automatic checks flagged this. You decide:":"Automatic checks found no problem. You decide:"):"",
+    r.findings?.length?el("ul",{},...r.findings.map(f=>el("li",{},`${f.severity}: ${f.detail}`))):"",
+    p.note?el("p",{},p.note):"",
+    r.verbatim?el("p",{},"Word for word: "+r.verbatim):"",
+    live?voices(r):r.audio_path?el("audio",{controls:true,preload:"none",src:`/api/results/${r.id}/audio`}):"",
+    el("p",{},facts.join(", ")),r.warnings?.length?el("p",{},"Warnings: "+JSON.stringify(r.warnings)):"",
+    el("details",{},el("summary",{},"Request"),el("pre",{},JSON.stringify(r.payload,null,2)+`\nrequest_id: ${r.request_id}\nclip: ${r.audio_path}`)),
+    verdict);
+}
+const KIND={admitted_weakness:"Admitted weakness",undocumented:"Undocumented",documented_rule:"Documented rule"};
+const title=t=>t[0].toUpperCase()+t.slice(1),pick=(items,value,p={})=>{const s=el("select",p,...items.map(([v,l])=>el("option",{value:v},l)));s.value=value;return s};
+const field=(l,c)=>el("label",{},l,c);
+let lib,mic=null;
+
+async function api(url,options={}){
+  const res=await fetch(url,options),body=await res.json().catch(()=>({}));
+  if(!res.ok)throw Error(typeof body.detail==="string"?body.detail:Array.isArray(body.detail)?body.detail.map(d=>`${d.loc.at(-1)}: ${d.msg}`).join("; "):`Request failed (${res.status})`);
+  return body;
+}
+const post=(url,body)=>api(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+
+function voices(r,played){
+  const box=(name,url,missing)=>{const a=url?el("audio",{controls:true,preload:"metadata",src:url}):null;
+    if(a&&played)a.addEventListener("ended",()=>played(name));
+    return el("div",{},el("h4",{},name),a||el("p",{className:"note"},missing))};
+  return el("div",{className:"voices"},box("Your voice",r.recording_path&&`/api/results/${r.id}/recording`,"Sent without a recording."),
+    box("New TTS model",r.audio_path&&`/api/results/${r.id}/audio`,"No audio returned."));
+}
+function decide(r,after){
+  if(r.verdict!=="unreviewed")return el("p",{className:"note"},r.outcome==="pass"?"Final result: passed by ear.":"Final result: failed, confirmed by ear.");
+  if(r.outcome!=="listen")return el("p",{className:"note"},"Settled by the response, so there is nothing to compare.");
+  const msg=el("p",{className:"note bad"});
+  const pass=el("button",{onclick:async()=>{pass.disabled=true;try{after(await post(`/api/results/${r.id}/final`,{passed:true}))}catch(e){msg.textContent=e.message;pass.disabled=false}}},"Passed");
+  return el("div",{},el("div",{className:"bar"},pass,el("button",{onclick:()=>confirmFail(r,after)},"Failed")),msg);
+}
+function confirmFail(r,after){
+  const d=$("confirm"),need=new Set([r.recording_path&&"Your voice",r.audio_path&&"New TTS model"].filter(Boolean));
+  const worst=(r.findings||[]).map(f=>f.severity).sort()[0]||"P1",sev=pick(["P0","P1","P2"].map(k=>[k,LABEL[k]]),worst);
+  const note=el("textarea",{placeholder:"For example: said rupees instead of रुपये",maxLength:1000}),msg=el("p",{className:"note"});
+  const save=async passed=>{fail.disabled=ok.disabled=true;try{const row=await post(`/api/results/${r.id}/final`,{passed,severity:sev.value,note:note.value});d.close();after(row)}catch(e){msg.className="note bad";msg.textContent=e.message;state()}};
+  const fail=el("button",{className:"primary",onclick:()=>save(false)},"Yes, it failed"),ok=el("button",{onclick:()=>save(true)},"No, it passed");
+  const state=()=>{fail.disabled=ok.disabled=need.size>0;if(need.size)msg.textContent="Play to the end first: "+[...need].join(" and ")+"."};
+  d.replaceChildren(el("h2",{},"Confirm by ear"),el("p",{},"Listen to the voices once more. Your answer here is final."),
+    voices(r,name=>{need.delete(name);if(!need.size)msg.textContent="";state()}),el("p",{},"Sent: "+r.prompt.text.slice(0,300)),
+    field("How serious is it?",sev),field("What was different?",note),msg,el("div",{className:"bar"},fail,ok,el("button",{onclick:()=>d.close()},"Decide later")));
+  state();d.showModal();
+}
+$("confirm").addEventListener("close",()=>$("confirm").replaceChildren());
+
+async function toWav(blob){
+  const ctx=new AudioContext();
+  try{
+    const src=await ctx.decodeAudioData(await blob.arrayBuffer()),rate=16000,off=new OfflineAudioContext(1,Math.max(1,Math.ceil(src.duration*rate)),rate),node=off.createBufferSource();
+    node.buffer=src;node.connect(off.destination);node.start();
+    const x=(await off.startRendering()).getChannelData(0),v=new DataView(new ArrayBuffer(44+x.length*2)),txt=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+    txt(0,"RIFF");v.setUint32(4,36+x.length*2,true);txt(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);txt(36,"data");v.setUint32(40,x.length*2,true);
+    x.forEach((s,i)=>v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32767,true));
+    return new Blob([v],{type:"audio/wav"});
+  }finally{ctx.close()}
+}
+function composer(c){
+  let recording=null,url=null,busy=false;
+  const lang=pick(Object.keys(lib.speakers).map(k=>[k,title(k)]),c?.lang||"hinglish"),voice=el("input",{value:c?c.speaker:lib.speakers.hinglish,size:28});voice.setAttribute("list","voices");
+  const transport=pick([["stream","Streaming"],["rest","REST"],...(c?.transport==="websocket"?[["websocket","WebSocket"]]:[])],c?.transport||"stream");
+  const status=el("p",{className:"note",role:"status"}),player=el("audio",{controls:true,hidden:true}),out=el("div");
+  const text=el("textarea",{value:c?.text||"","aria-label":"Text to send to the model",placeholder:"Your words appear here after you record. You can also type."}),count=el("p",{className:"note"});
+  const record=el("button",{type:"button"},"Record my voice"),send=el("button",{type:"button",className:"primary"},"Send to the model");
+  const say=(t,bad)=>{status.textContent=t;status.className="note"+(bad?" bad":"")};
+  const refresh=()=>{const n=[...text.value].length;count.textContent=`${n} characters`+(n>lib.char_limit?c?.split?". It will be split into several requests and joined.":`. The model accepts up to ${lib.char_limit}, so expect an error.`:"");send.disabled=busy||!text.value.trim();record.disabled=busy||(mic&&mic.owner!==record)};
+  const setBusy=b=>{busy=b;refresh()};
+  text.oninput=refresh;lang.onchange=()=>{voice.value=lib.speakers[lang.value]};
+  const insert=t=>{text.setRangeText(t,text.selectionStart,text.selectionEnd,"end");text.focus();refresh()};
+  const S={pace:"Pace",pitch:"Pitch",loudness:"Loudness",temperature:"Temperature",speech_sample_rate:"Sample rate",dict_id:"dict_id"},set={};
+  for(const k in S)set[k]=el("input",{type:k==="dict_id"?"text":"number",step:"any",placeholder:"default",value:c?.settings[k]??""});
+  set.enable_preprocessing=pick([["","Default"],["true","On"],["false","Off"]],String(c?.settings.enable_preprocessing??""));
+  set.output_audio_codec=pick([["","Default"],...["wav","mp3","aac","flac","opus"].map(k=>[k,k])],c?.settings.output_audio_codec??"");
+  const settings=()=>Object.fromEntries(Object.entries(set).filter(([,e])=>e.value.trim()!=="").map(([k,e])=>[k,k==="enable_preprocessing"?e.value==="true":e.type==="number"?Number(e.value):e.value]));
+
+  record.onclick=async()=>{
+    if(mic){if(mic.owner===record)mic.stop();else say("Another recording is running. Stop it first.",true);return}
+    if(!navigator.mediaDevices||!window.MediaRecorder){say("The microphone needs a current browser at http://127.0.0.1 or https.",true);return}
+    let stream;
+    try{setBusy(true);stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+    catch(e){setBusy(false);say(e.name==="NotAllowedError"?"Microphone access was blocked. Allow it in the browser's site settings.":e.name==="NotFoundError"?"No microphone was found.":"Could not start the microphone: "+e.message,true);return}
+    const rec=new MediaRecorder(stream),chunks=[],start=Date.now();
+    const tick=()=>{const s=Math.floor((Date.now()-start)/1000);say(`Recording, ${s} s. Stops at 90 s.`);if(s>=90)rec.stop()},timer=setInterval(()=>rec.state==="recording"&&tick(),500);
+    mic={owner:record,stop:()=>rec.state==="recording"&&rec.stop()};
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=async()=>{
+      clearInterval(timer);stream.getTracks().forEach(t=>t.stop());mic=null;record.textContent="Record again";record.className="";
+      setBusy(true);say("Saaras is writing down what you said.");
+      try{
+        const wav=await toWav(new Blob(chunks,{type:rec.mimeType}));
+        if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(wav);player.src=url;player.hidden=false;recording=null;
+        const heard=await api("/api/live/transcribe?lang="+lang.value,{method:"POST",headers:{"Content-Type":"audio/wav"},body:wav});
+        recording=heard.recording_id;text.value=heard.text;
+        say(heard.text?"Check the text below and fix any mistakes, then send it."+(c&&/[<\[]/.test(c.text)?" Tags can't be spoken, so add them back with the buttons.":""):"Saaras heard no words. Try again.",!heard.text);
+      }catch(e){say(e.message,true)}
+      setBusy(false);
+    };
+    rec.start();setBusy(false);record.textContent="Stop recording";record.className="rec";send.disabled=true;tick();
+  };
+  send.onclick=async()=>{
+    setBusy(true);say("The model is speaking, then the automatic checks run.");out.replaceChildren();
+    try{
+      const row=await post("/api/live/send",{case_id:c?.id??null,text:text.value,lang:lang.value,speaker:voice.value,transport:transport.value,settings:settings(),recording_id:recording});
+      const showRow=async x=>{out.replaceChildren(card(x,showRow));await refreshRuns()};
+      await showRow(row);say(row.outcome==="listen"?"Compare the two voices, then choose Passed or Failed.":"");
+    }catch(e){say(e.message,true)}
+    setBusy(false);
+  };
+  refresh();
+  return el("div",{className:"panel"},
+    el("div",{className:"fields"},field("Language",lang),field("Model voice"+(c&&c.speaker===""?" (left out on purpose)":""),voice),field("Connection",transport)),
+    el("div",{className:"step"},"1. Speak"),el("div",{className:"bar"},record,player),status,
+    el("div",{className:"step"},"2. Check the text that goes to the model"),text,count,
+    el("div",{className:"bar tags"},...[...lib.emotions.map(t=>`<${t}>`),...lib.sounds.map(t=>`[${t}]`)].map(t=>el("button",{type:"button",onclick:()=>insert(t)},t)),
+      ...(c?[el("button",{type:"button",onclick:()=>{text.value=c.text;refresh()}},"Restore case text")]:[])),
+    el("details",{open:!!c&&Object.keys(c.settings).length>0||!!c?.needs_dict},el("summary",{},"Settings"),el("div",{className:"fields settings"},...Object.entries({...S,enable_preprocessing:"Preprocessing",output_audio_codec:"Audio format"}).map(([k,l])=>field(l,set[k])))),
+    el("div",{className:"step"},"3. Send and compare"),send,out);
+}
+
+let kind="all";
+const tallies=new Map();
+function caseBlock(c){
+  const tally=el("span",{className:"tally"}),slot=el("div"),b=el("button",{"aria-expanded":false,onclick:()=>{
+    const open=!slot.firstChild;if(!open&&mic)mic.stop();slot.replaceChildren(...(open?[composer(c)]:[]));b.textContent=open?"Close":"Test this case";b.setAttribute("aria-expanded",open)}},"Test this case");
+  tallies.set(c.id,tally);
+  const a=el("article",{className:"item"},el("header",{},el("strong",{},c.name),el("span",{className:"note"},`${KIND[c.basis]}, ${c.lang}`),tally),
+    el("pre",{className:"in"},c.text),el("p",{},"Docs: "+c.docs),el("p",{},"Look for: "+c.look),b,slot);
+  a.dataset.kind=c.basis;return a;
+}
+function drawCases(open){
+  tallies.clear();
+  $("cases").replaceChildren(...Object.entries(lib.groups).map(([g,name],i)=>{
+    const items=lib.cases.filter(c=>c.category===g);
+    return items.length?el("details",{className:"group",open:open?g===open:i===0},el("summary",{},`${name} (${items.length})`),...items.map(caseBlock)):"";
+  }).filter(Boolean));
+  drawKinds();
+}
+function drawKinds(){
+  $("kinds").replaceChildren(...[["all","All"],...Object.entries(KIND)].map(([k,l])=>toggle(`${l} (${lib.cases.filter(c=>k==="all"||c.basis===k).length})`,kind===k,()=>{kind=k;drawKinds()})));
+  document.querySelectorAll("#cases .item[data-kind]").forEach(a=>a.hidden=kind!=="all"&&a.dataset.kind!==kind);
+  document.querySelectorAll("#cases .group").forEach(g=>g.hidden=!g.querySelector(".item[data-kind]:not([hidden])"));
+}
+function drawTallies(rows){
+  for(const [id,e] of tallies){
+    const mine=rows.filter(r=>r.prompt_id===id),n=o=>mine.filter(r=>r.outcome===o).length;
+    e.textContent=mine.length?`${n("pass")} passed, ${n("fail")} failed`+(n("listen")?`, ${n("listen")} to judge`:""):"";
+  }
+}
+$("add").onclick=()=>{
+  const d=$("newcase"),msg=el("p",{className:"note bad"}),lang=pick(Object.keys(lib.speakers).map(k=>[k,title(k)]),"hinglish");
+  const f={name:el("input",{required:true,maxLength:100}),category:pick(Object.entries(lib.groups),"custom"),basis:pick(Object.entries(KIND),"undocumented"),
+    text:el("textarea",{required:true,maxLength:3000}),docs:el("input",{required:true,maxLength:500,placeholder:"What should happen"}),look:el("input",{required:true,maxLength:500,placeholder:"What would count as a failure"}),
+    lang,speaker:el("input",{value:lib.speakers.hinglish}),transport:pick([["stream","Streaming"],["rest","REST"]],"stream")};
+  f.speaker.setAttribute("list","voices");lang.onchange=()=>{f.speaker.value=lib.speakers[lang.value]};
+  const L={name:"Name",category:"Group",basis:"Type",text:"Input text",docs:"What the docs say",look:"Look for",lang:"Language",speaker:"Model voice",transport:"Connection"};
+  const save=el("button",{className:"primary"},"Save test case");
+  const form=el("form",{onsubmit:async e=>{e.preventDefault();save.disabled=true;
+    try{const c=await post("/api/live/cases",Object.fromEntries(Object.entries(f).map(([k,x])=>[k,x.value])));
+      lib.cases.push(c);kind="all";d.close();drawCases(c.category);await refreshRuns();tallies.get(c.id).closest(".item").scrollIntoView({block:"center"})}
+    catch(err){msg.textContent=err.message;save.disabled=false}}},
+    ...Object.entries(f).map(([k,x])=>field(L[k],x)),msg,el("div",{className:"bar"},save,el("button",{type:"button",onclick:()=>d.close()},"Cancel")));
+  d.replaceChildren(el("h2",{},"Add test case"),form);d.showModal();
+};
+
+async function refreshRuns(first){
+  const runs=await api("/api/runs"),mine=runs.find(r=>r.id===lib.run_id);
+  $("empty").hidden=!!runs.length;$("body").hidden=$("export").hidden=$("run").hidden=!runs.length;
+  if(!runs.length)return;
+  const same=data&&data.run.id===lib.run_id,id=mine?mine.id:first?runs[0].id:data?.run.id||runs[0].id;
+  $("run").replaceChildren(...runs.map(r=>el("option",{value:r.id},r.id===lib.run_id?`Live tests (${r.name})`:`${r.id} (${r.mode}, ${r.name})`)));
+  $("run").value=id;$("run").onchange=()=>load($("run").value);
+  await load(id,same);
+  if(mine)drawTallies(data.results);
+  if(!first)lib.credits_left=(await api("/api/live/cases")).credits_left;
+  $("credits").textContent=lib.credits_left>1e9?"No credit limit is set.":`${fmt(lib.credits_left,1)} credits left in this computer's budget.`;
+}
+(async()=>{
+  try{
+    lib=await api("/api/live/cases");
+    for(const[k,v]of Object.entries(lib.groups))NAMES[k]??=v;
+    $("voices").append(...lib.voices.map(v=>el("option",{value:v})));
+    $("free").append(composer(null));drawCases();await refreshRuns(true);
+  }catch(e){$("free").replaceChildren(el("p",{className:"note bad"},"The dashboard could not load: "+e.message+". Restart the server if you just updated it."))}
+})();
+</script>
+</body></html>

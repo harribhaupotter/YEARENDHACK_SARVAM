@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+httpx
+websockets
+pyyaml
+numpy
+python-dotenv
+pytest
+# Optional local ASR: uv pip install faster-whisper

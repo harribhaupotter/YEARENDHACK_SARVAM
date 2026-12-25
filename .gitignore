@@ -1,0 +1,13 @@
+.env
+.venv/
+data/
+__pycache__/
+.pytest_cache/
+# Private notes, reports and screenshots
+*.md
+!README.md
+*comparison.html
+*.png
+*.db*
+.env.*
+!.env.example

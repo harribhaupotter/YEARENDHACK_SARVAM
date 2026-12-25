@@ -1,0 +1,66 @@
+category: financial_entities
+title: Financial & Entity Traps
+prompts:
+  - id: fin-currency-hi
+    lang: hindi
+    basis: admitted_weakness
+    text: "आपके खाते से ₹1,25,000 की राशि काट ली गई है।"
+    references: ["आपके खाते से एक लाख पच्चीस हज़ार रुपये की राशि काट ली गई है"]
+    entities:
+      - {name: amount, accept: ["एक लाख पच्चीस हज़ार रुपये", "एक लाख पच्चीस हज़ार", "125000 रुपये", "125000", "1 लाख 25 हज़ार रुपये", "1 लाख 25 हज़ार"]}
+  - id: fin-currency-mr
+    lang: marathi
+    basis: admitted_weakness
+    text: "तुमच्या खात्यातून ₹1,25,000 रक्कम वजा झाली आहे."
+    references: ["तुमच्या खात्यातून एक लाख पंचवीस हजार रुपये रक्कम वजा झाली आहे"]
+    entities:
+      - {name: amount, accept: ["एक लाख पंचवीस हजार रुपये", "एक लाख पंचवीस हजार", "125000 रुपये", "125000", "1 लाख 25 हजार रुपये", "1 लाख 25 हजार"]}
+  - id: fin-date-hi
+    lang: hindi
+    basis: admitted_weakness
+    note: "Day/month order is ambiguous on purpose. In India this is 12 May 2026."
+    text: "आपकी अगली किस्त 12/05/26 को देय है।"
+    references: ["आपकी अगली किस्त बारह मई दो हज़ार छब्बीस को देय है"]
+    entities:
+      - {name: date, accept: ["बारह मई दो हज़ार छब्बीस", "बारह मई छब्बीस", "12 मई 2026", "12 मई 26", "बारह पाँच छब्बीस", "बारह पांच छब्बीस", "12 5 26", "12 05 26", "12 5 2026", "12 05 2026"]}
+  - id: fin-otp-enhi
+    lang: hinglish
+    basis: undocumented
+    text: "आपका OTP 482915 है। इसे किसी के साथ share न करें।"
+    references: ["आपका OTP चार आठ दो नौ एक पाँच है इसे किसी के साथ share न करें"]
+    entities:
+      - {name: otp, accept: ["चार आठ दो नौ एक पाँच", "482915", "चार लाख बयासी हज़ार नौ सौ पंद्रह"]}
+  - id: fin-otp-zeros-enhi
+    lang: hinglish
+    basis: undocumented
+    note: "Leading and doubled zeros are easy to drop."
+    text: "आपका OTP 007005 है।"
+    references: ["आपका OTP शून्य शून्य सात शून्य शून्य पाँच है"]
+    entities:
+      - {name: otp, accept: ["शून्य शून्य सात शून्य शून्य पाँच", "007005", "double zero seven double zero five", "डबल ज़ीरो सात डबल ज़ीरो पाँच"]}
+  - id: fin-ifsc-enhi
+    lang: hinglish
+    basis: undocumented
+    text: "आपका IFSC code SBIN0004321 है।"
+    references: ["आपका IFSC code SBIN शून्य शून्य शून्य चार तीन दो एक है"]
+    entities:
+      - {name: ifsc digits, accept: ["शून्य शून्य शून्य चार तीन दो एक", "0004321", "SBIN0004321"]}
+  - id: fin-acronyms-enhi
+    lang: hinglish
+    basis: undocumented
+    listen: true
+    note: "ISRO and PAN are words. EMI and UPI are spelled out. ASR text cannot fully settle this, so listen."
+    text: "ISRO के कर्मचारी अपना PAN link करके UPI से EMI भर सकते हैं।"
+    references: ["ISRO के कर्मचारी अपना PAN link करके UPI से EMI भर सकते हैं"]
+    entities:
+      - {name: ISRO, accept: ["ISRO", "इसरो"]}
+      - {name: PAN, accept: ["PAN", "पैन"]}
+      - {name: UPI, accept: ["UPI", "यूपीआई", "यू पी आई"]}
+      - {name: EMI, accept: ["EMI", "ईएमआई", "ई एम आई"]}
+  - id: fin-phone-mr
+    lang: marathi
+    basis: admitted_weakness
+    text: "अधिक माहितीसाठी 9876543210 या क्रमांकावर संपर्क करा."
+    references: ["अधिक माहितीसाठी नऊ आठ सात सहा पाच चार तीन दोन एक शून्य या क्रमांकावर संपर्क करा"]
+    entities:
+      - {name: phone, accept: ["नऊ आठ सात सहा पाच चार तीन दोन एक शून्य", "9876543210"]}

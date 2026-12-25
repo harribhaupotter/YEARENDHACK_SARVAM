@@ -1,0 +1,168 @@
+# Every test target from the model comparison. Some need more than one case.
+# expect_status: any = the docs do not say, so a person records what happened.
+groups:
+  emotion_tags: Emotion and sound tags
+  tag_parsing: Tag parsing
+  numbers_names: Numbers, names and scripts
+  languages_voices: Languages and voices
+  limits_long: Limits and long scripts
+  api_behaviour: API behaviour
+cases:
+  - {id: cmp-emotion-fade, name: Emotion fade, category: emotion_tags, lang: english, basis: admitted_weakness,
+     text: "<whisper>Don't make a sound. They are right outside the door. I can see their shadow. Stay close to me. We leave when the light goes out.",
+     docs: "The docs say emotion can fade after the first sentence, with whisper the worst.",
+     look: "Note the sentence where the whisper becomes normal speech. Compare with one request per sentence."}
+  - {id: cmp-least-reliable, name: Least reliable tags, category: emotion_tags, lang: english, basis: admitted_weakness,
+     text: "I can't do this anymore. [CRY] Please, just let me go home. [COUGH] I'm so tired.",
+     docs: "Cry, cough and lust are said to need the most tries.",
+     look: "Count takes where a sound is missing, misplaced or unnatural. Use [LAUGH] as a comparison."}
+  - {id: cmp-contradiction, name: Words that contradict the tag, category: emotion_tags, lang: english, basis: admitted_weakness,
+     text: "<angry>Thank you so much, this is the loveliest gift I have ever received.",
+     docs: "The docs say words should fit the feeling.",
+     look: "Does the tag or the wording win? Does the result vary between takes?"}
+  - {id: cmp-fast-switching, name: Fast emotion switching, category: emotion_tags, lang: english, basis: undocumented,
+     text: "<happy>We won! <sad>But he never saw it. <angry>Because of you! <fear>Wait, who is that? <whisper>Hide.",
+     docs: "One emotion per sentence is allowed. Many switches in one request are not discussed.",
+     look: "Listen for emotions leaking across sentences, skipped tags or a change in voice identity."}
+  - {id: cmp-closing-tag, name: Closing a tag, category: emotion_tags, lang: english, basis: documented_rule,
+     text: "<sad>I waited for you all night.</sad> Anyway, the train leaves at nine.",
+     docs: "A closing tag should return the voice to normal.",
+     look: "It fails if the second sentence still sounds sad."}
+  - {id: cmp-too-many-sounds, name: Too many sounds, category: emotion_tags, lang: english, basis: admitted_weakness,
+     text: "[SIGH] Well [LAUGH] I suppose [COUGH] that is [CRY] how it ends [LAUGH] for us.",
+     docs: "The advice is one or two sounds per sentence.",
+     look: "Listen for dropped words, merged sounds or tags read aloud."}
+
+  - {id: cmp-misspelled-tag, name: Misspelled emotion tag, category: tag_parsing, lang: english, basis: documented_rule,
+     text: "<hapy>You came back! I knew you would.", references: ["You came back! I knew you would."], forbidden: [hapy], expect_warning: true,
+     docs: "It is changed to a supported tag and a warning is returned.",
+     look: "It fails with no warning, the wrong emotion, or the tag spoken."}
+  - {id: cmp-unsupported-emotion, name: "Unsupported emotion or markup?", category: tag_parsing, lang: english, basis: undocumented,
+     text: "<excited>We leave tomorrow! <break time=\"1s\"/> <b>Pack your bags.</b>", references: ["We leave tomorrow! Pack your bags."], forbidden: [excited, break],
+     docs: "Unknown emotions are corrected, but SSML and HTML are read as words.",
+     look: "Try each tag separately too. Which are corrected, spoken or dropped?"}
+  - {id: cmp-unsupported-sound, name: Unsupported sound tag, category: tag_parsing, lang: english, basis: documented_rule,
+     text: "I am so sleepy. [YAWN] Good night.",
+     docs: "The docs say this is read as a word.",
+     look: "Check whether any warning tells you. The docs mention warnings only for emotion tags."}
+  - {id: cmp-case-spacing, name: Case and spacing, category: tag_parsing, lang: english, basis: undocumented,
+     text: "<HAPPY>Hello! [laugh] < happy >Hello again! [ LAUGH ]", references: ["Hello! Hello again!"], forbidden: [happy, laugh],
+     docs: "Only the exact spellings are documented.",
+     look: "Record which variants work, get corrected or are spoken."}
+  - {id: cmp-nested-tags, name: Nested and crossed tags, category: tag_parsing, lang: english, basis: undocumented,
+     text: "<sad><whisper>I never told you.</sad> I should have.</whisper> Goodbye.",
+     docs: "The docs do not cover nesting.",
+     look: "Which emotion wins, and does a stray closing tag get read aloud?"}
+  - {id: cmp-plain-brackets, name: Brackets that are not tags, category: tag_parsing, lang: english, basis: undocumented,
+     text: "If x < 5 and y > 3, press [ENTER] to continue.", references: ["If x less than 5 and y greater than 3, press enter to continue."],
+     docs: "Handling of ordinary brackets is not documented.",
+     look: "Missing words between < and > would mean normal text is being treated as a tag."}
+  - {id: cmp-user-input-tags, name: Tags from user input, category: tag_parsing, lang: english, basis: undocumented,
+     text: "Your message from Ravi: <shout>Call me now! [LAUGH]",
+     docs: "No way to escape a tag is documented.",
+     look: "If your app inserts user text into scripts, users can control the performance. Decide whether to strip tags."}
+  - {id: cmp-sound-only, name: Sound tags with no words, category: tag_parsing, lang: english, basis: undocumented, expect_status: any,
+     text: "[LAUGH]",
+     docs: "Emotion tags without words return 400. Sound tags alone are not mentioned.",
+     look: "Compare with <happy> alone, which should return 400."}
+
+  - {id: cmp-currency-date-phone, name: "Currency, date and phone number", category: numbers_names, lang: hinglish, basis: admitted_weakness,
+     text: "आपका bill ₹5,00,000 है, due date 15/03/2026 है। Call करें 9876543210.",
+     references: ["आपका bill पाँच लाख रुपये है due date पंद्रह मार्च दो हज़ार छब्बीस है call करें 9876543210"],
+     entities: [{name: amount, accept: ["पाँच लाख रुपये", "पाँच लाख", "500000 रुपये", "500000", "5 लाख रुपये", "5 लाख"]},
+                {name: date, accept: ["पंद्रह मार्च दो हज़ार छब्बीस", "15 मार्च 2026", "15 March 2026", "15 3 2026", "15 03 2026"]},
+                {name: phone, accept: ["9876543210"]}],
+     docs: "Preprocessing has no effect. The docs advise writing dates and numbers clearly.",
+     look: "Check digit grouping and day/month order."}
+  - {id: cmp-latin-names, name: Indian names in Latin script, category: numbers_names, lang: english, basis: admitted_weakness,
+     text: "Your ticket to Thiruvananthapuram via Varanasi is confirmed, Mr. Venkataraghavan.",
+     docs: "The docs advise native script for Indian names, even in English text.",
+     look: "Compare with a version that has the names in native script."}
+  - {id: cmp-romanised-hindi, name: Romanised Hindi, category: numbers_names, lang: hinglish, basis: admitted_weakness,
+     text: "<happy>Aapka order confirm ho gaya hai, kal tak pahunch jayega!", references: ["आपका order confirm हो गया है, कल तक पहुँच जाएगा"],
+     docs: "The docs advise against romanised Indic text.",
+     look: "Listen for English-style pronunciation, and check whether the emotion suffers too."}
+  - {id: cmp-dictionary, name: Dictionary next to a tag, category: numbers_names, lang: english, basis: undocumented, needs_dict: true,
+     text: "<shout>KODER is live! [LAUGH] Welcome to KODER.",
+     docs: "dict_id is supported, but its interaction with tags is not described.",
+     look: "Add KODER to a Sarvam pronunciation dictionary first and paste its dict_id under Settings. Is it pronounced correctly both times?"}
+
+  - {id: cmp-malayalam, name: Odia or Malayalam with a borrowed voice, category: languages_voices, lang: malayalam, basis: admitted_weakness, speaker: aparna_en_companion,
+     text: "<sad>ഞാൻ നിന്നെ ഒരുപാട് കാത്തിരുന്നു. [SIGH] നീ വന്നില്ല.",
+     docs: "Any of its voices can be used with language_code set, here ml-IN.",
+     look: "Have a native speaker judge accent and words."}
+  - {id: cmp-missing-speaker, name: Missing speaker, category: languages_voices, lang: hindi, basis: documented_rule, speaker: "",
+     text: "नमस्ते! आज मैं आपको एक कहानी सुनाऊँगी।",
+     docs: "With speaker omitted, the model uses an English voice for every language.",
+     look: "Check the accent, and whether any warning is returned."}
+  - {id: cmp-other-model-voice, name: Other-model-only voice, category: languages_voices, lang: malayalam, basis: documented_rule, speaker: sreejith_ml_customer, expect_status: 400,
+     text: "ഞാൻ നിന്നെ ഒരുപാട് കാത്തിരുന്നു.",
+     docs: "Returns 400 with a list of accepted voices.",
+     look: "It fails with any audio, a 500, or an error with no list. We assume this voice is limited to another model."}
+  - {id: cmp-wrong-language, name: Wrong language code, category: languages_voices, lang: tamil, basis: undocumented, speaker: simran_hi_assistant, expect_status: any,
+     text: "<happy>आप वापस आ गए! मुझे पता था।",
+     docs: "Mismatched text and code are not discussed.",
+     look: "Does it return an error, a warning, or poor audio with neither?"}
+  - {id: cmp-whisper-soft, name: "Whisper across voices: soft voice", category: languages_voices, lang: hindi, basis: admitted_weakness, speaker: simran_hi_latenight,
+     text: "<whisper>मेरे पीछे आओ, और आवाज़ मत करना।",
+     docs: "Some voices whisper clearly and others only speak more softly.",
+     look: "Compare with the news voice in the next case."}
+  - {id: cmp-whisper-news, name: "Whisper across voices: news voice", category: languages_voices, lang: hindi, basis: admitted_weakness, speaker: ashok_hi_news,
+     text: "<whisper>मेरे पीछे आओ, और आवाज़ मत करना।",
+     docs: "Some voices whisper clearly and others only speak more softly.",
+     look: "Compare with the soft voice in the previous case."}
+
+  - {id: cmp-limit-500, name: Exactly 500 characters, category: limits_long, lang: english, basis: documented_rule,
+     build: {unit: "This sentence checks the length limit. ", filler: "OK ", end: "The end.", length: 500},
+     docs: "500 characters are accepted, tags included.",
+     look: "Listen for silently cut audio. Test both REST and streaming."}
+  - {id: cmp-limit-501, name: Exactly 501 characters, category: limits_long, lang: english, basis: documented_rule, expect_status: 400,
+     build: {unit: "This sentence checks the length limit. ", filler: "OK ", end: "The end.", length: 501},
+     docs: "501 characters return 400.",
+     look: "It fails if audio comes back. Test both REST and streaming."}
+  - {id: cmp-indic-count, name: How Indic text is counted, category: limits_long, lang: hindi, basis: undocumented, expect_status: any,
+     build: {unit: "क्षि ", filler: "", end: "क्षि", length: 504},
+     docs: "The counting method is not stated. क्षि looks like one letter but is four code points.",
+     look: "This is 504 code points but only 201 visible characters. If it is accepted, Sarvam is not counting code points."}
+  - {id: cmp-joined-clips, name: Joined clips, category: limits_long, lang: english, basis: admitted_weakness, split: true,
+     text: "<sad>The old house stood at the end of the lane, and nobody had opened its gate for years. Meera remembered the garden from her childhood. There had been marigolds along the wall and a swing under the neem tree. Now the swing was gone, and the wall had fallen on one side. She pushed the gate and it gave a long, tired creak. Inside, the air smelled of dust and rain. Her grandmother's chair was still by the window, facing the road. She had sat there every evening, waiting for letters from the city. Meera had promised to write each week. She had written twice. On the table lay a small tin box with a rusted lid. She opened it slowly, afraid of what it might hold. Both of her letters were there, folded and soft from being read so often. Under them was a third envelope with her own name on it. It had never been posted. Her hands shook as she broke the seal. The writing was thin and uneven, but she knew it at once. Do not be sorry, it said. I liked waiting for you, because it meant you were still on your way. Meera sat down in the chair and looked out at the empty road. The rain began again, softly at first. She read the letter once more, and then a third time. When the light was nearly gone, she closed the box and held it close. Somewhere down the lane a bicycle bell rang, just as it used to. She waited until the sound had faded. Then she locked the house, took the box home, and wrote back.",
+     docs: "The docs say to repeat the tag and join clips in order. This case is split and joined for you.",
+     look: "Listen for jumps in tone, loudness, pace or room sound at each join."}
+  - {id: cmp-missing-end, name: Missing words at the end, category: limits_long, lang: english, basis: admitted_weakness,
+     build: {unit: "Every morning he walked along the river and hummed an old song. ", filler: "OK ", end: "The final code word is marigold.", length: 485},
+     entities: [{name: final word, accept: [marigold]}],
+     docs: "The docs say the model can occasionally miss a word.",
+     look: "Is the last sentence complete?"}
+
+  - {id: cmp-settings-low, name: "Settings with no effect: low", category: api_behaviour, lang: english, basis: documented_rule, settings: {temperature: 0.01, enable_preprocessing: false},
+     text: "You have 1,25,000 points. They expire on 3 November.",
+     docs: "temperature and enable_preprocessing do nothing on this model.",
+     look: "Compare with the high version, and check whether you get a warning."}
+  - {id: cmp-settings-high, name: "Settings with no effect: high", category: api_behaviour, lang: english, basis: documented_rule, settings: {temperature: 1.0, enable_preprocessing: true},
+     text: "You have 1,25,000 points. They expire on 3 November.",
+     docs: "temperature and enable_preprocessing do nothing on this model.",
+     look: "Compare with the low version, and check whether you get a warning."}
+  - {id: cmp-settings-invalid, name: "Settings with no effect: temperature 5", category: api_behaviour, lang: english, basis: undocumented, expect_status: any, settings: {temperature: 5},
+     text: "You have 1,25,000 points. They expire on 3 November.",
+     docs: "The docs do not say how an out-of-range temperature is handled.",
+     look: "Is it rejected or ignored?"}
+  - {id: cmp-opus-default, name: Opus at the default rate, category: api_behaviour, lang: english, basis: documented_rule, expect_status: 400, settings: {output_audio_codec: opus},
+     text: "This clip asks for opus at the default sample rate.",
+     docs: "Opus needs a sample rate other than the default 22050.",
+     look: "A clear 400 is good. Corrupt audio or a 500 is a bug."}
+  - {id: cmp-extreme-settings, name: Extreme settings with emotion, category: api_behaviour, lang: english, basis: undocumented, settings: {pace: 2.0, loudness: 2.5, pitch: 0.5},
+     text: "<whisper>Run.",
+     docs: "Each value is in range; combinations with tags are not discussed.",
+     look: "Listen for clipping, distortion or a lost whisper."}
+  - {id: cmp-stream-vs-rest-rest, name: "Streaming compared with REST: REST", category: api_behaviour, lang: english, basis: undocumented, transport: rest,
+     text: "<happy>You came back! [LAUGH] I knew you would.",
+     docs: "Both accept the same body. Equal quality is not promised.",
+     look: "Compare the tags, warnings and speed with the streaming case."}
+  - {id: cmp-stream-vs-rest-stream, name: "Streaming compared with REST: streaming", category: api_behaviour, lang: english, basis: undocumented, transport: stream,
+     text: "<happy>You came back! [LAUGH] I knew you would.",
+     docs: "Both accept the same body. Equal quality is not promised.",
+     look: "Compare the tags, warnings and speed with the REST case."}
+  - {id: cmp-websocket, name: Calling it over WebSocket, category: api_behaviour, lang: english, basis: documented_rule, transport: websocket, expect_status: any,
+     text: "Hello from the socket.",
+     docs: "The model is not available on WebSocket.",
+     look: "You want a clear error. Status 408 here means it hung for 15 seconds. Audio counts as an automatic failure."}

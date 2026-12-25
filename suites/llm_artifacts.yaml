@@ -1,0 +1,57 @@
+category: llm_artifacts
+title: LLM Artifact & Formatting Chaos
+# The docs warn against Markdown, so symbols being read aloud is an admitted
+# weakness. Losing the real words around them is not.
+prompts:
+  - id: llm-bold-hi
+    lang: hindi
+    basis: admitted_weakness
+    text: "**ज़रूरी सूचना:** आपका खाता *कल* बंद हो जाएगा।"
+    forbidden: ["asterisk", "star", "स्टार", "एस्टेरिस्क", "तारांकन"]
+  - id: llm-bullets-enhi
+    lang: hinglish
+    basis: admitted_weakness
+    text: "आपके options:\n- Balance check करें\n- Card block करें\n- Agent से बात करें"
+    entities:
+      - {name: item 1, accept: ["balance check"]}
+      - {name: item 2, accept: ["card block"]}
+      - {name: item 3, accept: ["agent"]}
+    forbidden: ["dash", "hyphen", "डैश", "हाइफ़न"]
+  - id: llm-url-enhi
+    lang: hinglish
+    basis: undocumented
+    text: "ज़्यादा जानकारी के लिए https://example.com/help?id=42 पर जाएँ।"
+    references:
+      - "ज़्यादा जानकारी के लिए https colon slash slash example dot com slash help question mark id equals 42 पर जाएँ"
+      - "ज़्यादा जानकारी के लिए example dot com slash help पर जाएँ"
+      - "ज़्यादा जानकारी के लिए example.com/help?id=42 पर जाएँ"
+    entities:
+      - {name: domain, accept: ["example dot com", "example com", "example.com", "एग्ज़ाम्पल डॉट कॉम"]}
+  - id: llm-emoji-mr
+    lang: marathi
+    basis: undocumented
+    text: "अभिनंदन 🎉🎉 तुमची निवड झाली आहे ✅ लवकरच भेटू 👋"
+    references: ["अभिनंदन तुमची निवड झाली आहे लवकरच भेटू"]
+  - id: llm-punctuation-hi
+    lang: hindi
+    basis: undocumented
+    text: "रुकिए!!!???... क्या — सच में ;;; आप (शायद) जा रहे हैं???"
+  - id: llm-heading-json-enhi
+    lang: hinglish
+    basis: admitted_weakness
+    text: "### Summary\n{\"status\": \"success\"}\nआपका payment सफल रहा।"
+    references: ["Summary status success आपका payment सफल रहा"]
+    entities:
+      - {name: outcome, accept: ["सफल"]}
+    forbidden: ["hash", "hashtag", "bracket", "हैश", "ब्रैकेट"]
+  - id: llm-angle-brackets-enhi
+    lang: hinglish
+    basis: undocumented
+    note: "If the words between < and > vanish, ordinary text is being treated as a tag."
+    text: "अगर balance < 500 और age > 18 है, तो bank को call करें।"
+    references:
+      - "अगर balance less than 500 और age greater than 18 है तो bank को call करें"
+      - "अगर balance 500 और age 18 है तो bank को call करें"
+    entities:
+      - {name: "500", accept: ["500", "पाँच सौ", "five hundred"]}
+      - {name: "18", accept: ["18", "अठारह", "eighteen"]}
