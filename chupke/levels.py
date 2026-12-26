@@ -239,7 +239,9 @@ def check_parts(parts, where, moments, breath=None):
             heard = "unclear"
         if heard == "unclear" and second is None and breath and p["state"] == "normal" and ms and breath(a, b) <= BREATH:
             heard = "normal"  # nothing whispered in it, and nobody asked for a whisper
-        out.append(dict(text=p["text"], asked=p["state"], heard=heard, ok=None if heard == "unclear" else heard == p["state"], at=round(at, 2),
+        # The judges disagree. The report says "unclear", but a guard sleeps through what the better judge calls a whisper.
+        quiet = heard == "unclear" and p["state"] == "whisper" and bool(breath) and bool(ms) and (second if second is not None else breath(a, b)) > BREATH
+        out.append(dict(text=p["text"], asked=p["state"], heard=heard, ok=None if heard == "unclear" else heard == p["state"], quiet=bool(quiet), at=round(at, 2),
                         start=a, end=b, share={k: round(v, 2) for k, v in share.items()}))
     return out
 
@@ -340,6 +342,8 @@ def judge(level, script, code, moments, duration, transcript, heard_words, attem
         if n == "shout" and p["heard"] == "shout":
             events.append(dict(t=round(p["start"] + 0.3, 2), guard=0, state="distracted", why="He heard the shout and went to look."))
         if anyhow[i]:
+            continue
+        if p["quiet"] and n == "whisper":
             continue
         if p["asked"] != n:
             if p["heard"] == n:

@@ -61,8 +61,19 @@ A missing whisper is only blamed on the voice when two separate judges agree. If
 
 **Questions with answers.** `chupke/studies.py` compares lines that differ in one way, for example the same whisper with and
 without a cry in front, on every voice. The findings page says what was found, how likely luck is, and what to do about it.
-Luck is worked out per voice with an exact test, and the bar rises with the number of questions. The two questions about the
-place of the cry were added after the first answers came in.
+Luck is worked out per voice with an exact test, and the bar rises with the number of questions. Three questions about the
+cry (tag order, a cry in the middle, asking again) were added after the first answers came in, and the fading whisper got two
+more takes per voice. One chart shows which voices can hold a whisper through five sentences.
+
+**Check it by ear.** The findings page plays one sentence at a time without saying where it came from. The clips behind the
+main findings come first, and the keys W, N, S and X answer. What people heard is then shown next to each finding.
+
+**Pack for Sarvam.** One zip with the findings, the clips (good and bad from the same voice where possible) and the exact
+request with its request ID.
+
+**A demo from a link.** `python -m chupke.demo record` makes the clips (about 5 credits), and `python -m chupke.demo build FOLDER`
+writes a plain website: the full 3D game with recorded Sarvam answers, slips included, and the findings. It needs no key and no server
+code. Try it with `python -m http.server -d FOLDER`.
 
 **Two scores.** *Your direction*: right style 40, message complete 30, few words 20, few tries 10. *The voice*: speech that
 sounded as asked 60, key facts and words heard by Saaras 40.
@@ -91,7 +102,7 @@ works offline. It slips on purpose sometimes, and its results are never mixed wi
 game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
 
 Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/act.py` (your performance to cards), `chupke/engine.py` (turns, retests,
-fixed test), `chupke/studies.py` (questions), `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
+fixed test), `chupke/studies.py` (questions), `chupke/pack.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
 
 ## Live testing in the dashboard
 

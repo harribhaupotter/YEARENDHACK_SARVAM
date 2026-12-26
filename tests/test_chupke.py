@@ -1,12 +1,15 @@
 """Chupke: the listener, the blame rules, the scores, the report and the API. No key, credits or internet needed."""
 import base64
+import io
+import json
 import time
+import zipfile
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chupke import act, engine, levels, listen, practice, report, sounds, studies
+from chupke import act, demo, engine, levels, listen, practice, report, sounds, studies
 from runner.clients import to_wav
 from db import store
 
@@ -335,6 +338,12 @@ def test_the_second_judge_settles_unsure_normal_speech():
     assert (look("normal", 0.0), look("normal", 0.4), look("whisper", 0.0)) == ("normal", "unclear", "unclear")
 
 
+def test_when_the_judges_disagree_the_player_wins_and_the_report_stays_silent():
+    judge = lambda breath: levels.judge(levels.BY_ID["sleeping"], "<whisper>Meera, take the left door.", None, moments(("normal", 2)), 2, "Meera, take the left door.", None, breath=lambda a, b: breath)
+    assert (judge(0.4)["outcome"], judge(0.4)["parts"][0]["ok"]) == ("success", None)
+    assert (judge(0.0)["outcome"], judge(0.0)["fault"]) == ("retry", "voice")
+
+
 def test_a_scene_without_facts_can_be_judged():
     r = levels.judge(studies.LEVEL, "<whisper>Leave this place.", None, moments(("whisper", 2)), 2, "leave this place", None)
     assert [p["ok"] for p in r["parts"]] == [True] and "key facts" not in r["voice"]["rows"][1]["note"]
@@ -348,7 +357,7 @@ def test_a_study_answers_only_what_it_can_prove():
     assert studies.chance([(0, 1)] * 10) == pytest.approx(2 / 1024)
     assert studies.chance([(1, 1)] * 10) == 1
     found = {a["id"]: a for a in studies.answers(clips("cry", 10, lambda i: False) + clips("plain", 10, lambda i: True) + clips("laugh", 10, lambda i: i > 2), report.rate)}
-    assert (found["cry"]["verdict"], found["cry"]["worse_in"], found["cry"]["listen"]["bad"]) == ("clear", 10, "cry0")
+    assert (found["cry"]["verdict"], found["cry"]["worse_in"], found["cry"]["listen"][0]["bad"]) == ("clear", 10, "cry0")
     assert found["laugh"]["verdict"] == "no" and found["laugh"]["tip"] is None  # 3 of 10 voices can be luck
     assert found["fade"]["verdict"] == "none"
     few = studies.answers(clips("cry", 4, lambda i: False) + clips("plain", 4, lambda i: True), report.rate)
@@ -410,3 +419,45 @@ def test_act_and_study_api(voice, monkeypatch):
         assert c.get("/api/chupke/study?mode=practice&takes=1").json()["clips"] == 0  # a second run only fills gaps
         r = c.get("/api/chupke/report?mode=practice").json()
         assert r["totals"]["study"] == price["clips"] and r["totals"]["turns"] == 0 and r["bugs"] == []
+
+
+def test_some_voices_hold_a_whisper_and_some_do_not():
+    line = lambda voice, *ok: dict(voice=voice, lang="hindi", result=dict(parts=[dict(ok=x) for x in ok]))
+    h = studies.hold([line("steady", True, True)] * 6 + [line("fades", True, False)] * 6, report.rate)
+    assert [v["voice"] for v in h["voices"]] == ["steady", "fades"]
+    assert [(e["k"], e["n"]) for e in h["voices"][1]["each"]] == [(6, 6), (0, 6)] and h["luck"] < 0.01
+    assert studies.hold([line("a", True, True)] * 6 + [line("b", True, True)] * 6, report.rate)["luck"] == 1
+    assert studies.hold([], report.rate) == dict(voices=[], luck=None)
+
+
+def test_ears_count_only_the_sentence_a_question_is_about():
+    q = next(q for q in studies.QUESTIONS if q["id"] == "between")
+    ear = lambda arm, part, person: dict(arm=arm, part=part, parts=2, person=person)
+    got = studies.by_ear(q, [ear("between", 0, "whisper"), ear("between", 1, "normal"), ear("plain", 1, "whisper"), ear("plain", 1, "mixed"), ear("wall", 0, "whisper")])
+    assert got == dict(a=dict(k=0, n=1), b=dict(k=1, n=1))
+    assert studies.counts("between", 1, 2) and not studies.counts("cry_first", 0, 2) and not studies.counts("long", 0, 5)
+
+
+def test_the_demo_knows_every_line_the_page_can_send():
+    assert demo.script([dict(text="A.", style="whisper"), dict(sound="cry"), dict(text="B.", style="whisper"), dict(text="C.", style="normal")]) == "<whisper>A. [CRY] B. </whisper>C."
+    for level, lang, way, voice, _ in demo.plan():
+        line = demo.script(demo.cards(level, lang, way))
+        assert voice in engine.CAST["sarvam"][lang] and len(levels.read(line)[0]) == sum(x in ("normal", "whisper", "shout") for x in way)
+        assert not levels.preflight(levels.BY_ID[level], line, demo.CODE)[0]
+
+
+def test_the_demo_never_deletes_a_folder_it_did_not_make(tmp_path):
+    (tmp_path / "mine").mkdir()
+    (tmp_path / "mine" / "notes.txt").write_text("keep")
+    with pytest.raises(SystemExit):
+        demo.build(tmp_path / "mine")
+    assert (tmp_path / "mine" / "notes.txt").read_text() == "keep"
+
+
+def test_the_pack_holds_findings_and_requests(monkeypatch):
+    monkeypatch.setattr(practice, "plan", lambda parts, seed, slip: [(p["text"], "normal") for p in parts])
+    with client() as c:
+        c.post("/api/chupke/turn", json=body())
+        z = zipfile.ZipFile(io.BytesIO(c.get("/api/chupke/pack.zip?mode=practice").content))
+        assert {"findings.md", "requests.jsonl", "clips/line1-rishi_en-first.wav"} <= set(z.namelist())
+        assert json.loads(z.read("requests.jsonl").splitlines()[0])["sent"]["text"] == body()["script"]

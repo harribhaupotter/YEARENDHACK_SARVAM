@@ -38,19 +38,24 @@ def rate(k, n):
 def build(mode):
     con = engine.db()
     try:
-        turns = [store.decode(r) for r in con.execute("SELECT * FROM chupke_turns WHERE mode=? AND source!='calibration' ORDER BY created_at DESC, rowid DESC", [mode])]
+        turns = [store.decode(r) for r in con.execute("SELECT * FROM chupke_turns WHERE mode=? AND source NOT IN ('calibration','demo') ORDER BY created_at DESC, rowid DESC", [mode])]
         again = defaultdict(list)
         for r in con.execute("SELECT * FROM chupke_retests ORDER BY id"):
             again[r["turn_id"]].append(dict(r))
         wishes = [dict(r) for r in con.execute("SELECT tag, COUNT(*) n FROM chupke_wishes WHERE mode=? GROUP BY tag ORDER BY n DESC, tag LIMIT 20", [mode])]
-        ears = [dict(r) for r in con.execute("SELECT e.person, e.machine, e.part FROM chupke_ears e JOIN chupke_turns t ON t.id=e.turn_id WHERE t.mode=?", [mode])]
+        ears = [dict(r) for r in con.execute("SELECT e.person, e.machine, e.part, e.turn_id FROM chupke_ears e JOIN chupke_turns t ON t.id=e.turn_id WHERE t.mode=?", [mode])]
     finally:
         con.close()
     for t in turns:
         t.pop("moments", None)
+    everything = turns
     study = [dict(id=t["id"], arm=t["level"], voice=t["voice"], result=t["result"]) for t in turns if t["source"] == "study"]
     turns = [t for t in turns if t["source"] != "study"]  # a study breaks things on purpose
+    of = {t["id"]: t for t in study}
+    study_ears = [e | dict(arm=of[e["turn_id"]]["arm"], parts=len(of[e["turn_id"]]["result"]["parts"])) for e in ears if e["turn_id"] in of]
     fixed = [t for t in turns if t["source"] == "fixed"]
+    same = {engine.FIXED[1]["hindi"], engine.FIXED[1]["english"]}  # the fixed test has the very same long line
+    long = [dict(voice=t["voice"], lang=t["lang"], result=t["result"]) for t in everything if t["payload"]["text"] in same and t["source"] in ("study", "fixed")]
 
     styles = lambda t, state: [p for p in t["result"]["parts"] if p["asked"] == state and p["ok"] is not None]
     voices = []
@@ -106,7 +111,8 @@ def build(mode):
             seen[b["text"], b["kind"]] = b
             b.update(also=0, others=[])
             kept.append(b)
-    bugs = kept
+    one_offs = sum(b["retests"] >= 3 and not b["repeats"] for b in kept)  # it never happened again: bad luck, not a bug
+    bugs = [b for b in kept if b["retests"] < 3 or b["repeats"]]
 
     # What made a repeating slip go away, one change at a time.
     cures = []
@@ -122,9 +128,9 @@ def build(mode):
         agree = [e for e in rows if e["person"] != "mixed"]
         return dict(**rate(sum(e["person"] == e["machine"] for e in agree), len(agree)), mixed=len(rows) - len(agree))
     played = [t for t in turns if t["source"] == "game"]
-    return dict(mode=mode, answers=studies.answers(study, rate), cures=cures, uncured=rate(sum(not r["failed"] for r in same), len(same)), people=PEOPLE, totals=dict(study=len(study), turns=len(played), fixed=len(fixed), voice_slips=sum(t["fault"] == "voice" for t in played),
+    return dict(mode=mode, answers=studies.answers(study, rate, study_ears), hold=studies.hold(long, rate), cures=cures, uncured=rate(sum(not r["failed"] for r in same), len(same)), people=PEOPLE, totals=dict(study=len(study), turns=len(played), fixed=len(fixed), voice_slips=sum(t["fault"] == "voice" for t in played),
                                        player_mistakes=sum(t["fault"] == "you" for t in played), unclear=sum(t["fault"] == "nobody" for t in played)),
-                voices=voices, lines=lines, noises=noises, bugs=bugs[:60], wishes=wishes, lasts_at=[2, 4, 6, 8, 10],
+                voices=voices, lines=lines, noises=noises, bugs=bugs[:60], one_offs=one_offs, wishes=wishes, lasts_at=[2, 4, 6, 8, 10],
                 ears=ear_check([e for e in ears if e["part"] >= 0]), sound_ears=ear_check([e for e in ears if e["part"] < 0]),
                 detector=json.loads(listen.WEIGHTS.read_text())["test"], sound_detector=json.loads(sounds.WEIGHTS.read_text())["test"], fixed=engine.studio.fixed)
 
@@ -145,8 +151,16 @@ def markdown(r):
             continue
         out += [f"### {a['ask']}", "", a["text"], "", f"- {a['a']['name']}: {pct(a['a'])}", f"- {a['b']['name']}: {pct(a['b'])}",
                 f"- Worse on {a['worse_in']} of {a['voices']} voices. Luck alone would give a gap this big {a['luck']:.1%} of the time. Left out as too close to call: {a['unsure']}."]
+        e = a["ear"]
+        out += [f"- By ear, not knowing which line it was: people heard a whisper in {e['a']['k']} of {e['a']['n']} and {e['b']['k']} of {e['b']['n']}."] if e["a"]["n"] or e["b"]["n"] else []
         out += [f"- What to do: {a['tip']}"] if a["tip"] else []
         out += [""]
+    if r["hold"]["voices"]:
+        n = max(len(v["each"]) for v in r["hold"]["voices"])
+        out += ["## Which voices can hold a whisper?", "", "The same five sentences with one whisper tag. Each cell counts the takes where that sentence was still a whisper."]
+        out += [f"Voices would differ this much by luck {r['hold']['luck']:.1%} of the time."] if r["hold"]["luck"] is not None else []
+        out += ["", "| Voice | Language | " + " | ".join(f"Sentence {i + 1}" for i in range(n)) + " |", "|---" * (n + 2) + "|"]
+        out += [f"| {v['voice']} | {v['lang']} | " + " | ".join(f"{e['k']} of {e['n']}" if e["n"] else "too close to call" for e in v["each"]) + " |" for v in r["hold"]["voices"]] + [""]
     if r["cures"]:
         out += ["## What makes a repeating slip go away", "", f"Sending the identical request again worked in {pct(r['uncured'])}.", ""] + [f"- With {c['name']}: {pct(c)}" for c in r["cures"]] + [""]
     out += ["## How far to trust this", "",
@@ -178,5 +192,6 @@ def markdown(r):
                 f"- Likely cause: {b['cause']}", f"- Request ID: `{b['request_id']}`, pace {b['pace']}, warnings: {b['warnings'] or 'none'}",
                 f"- Heard: {b['transcript'] or 'not transcribed'}", "", "```text", b["text"], "```", ""]
     out += ["None yet.", ""] if not r["bugs"] else []
+    out += [f"Left out: {r['one_offs']} that never went wrong again when retested.", ""] if r["one_offs"] else []
     out += ["## Tags players tried that do not exist", ""] + ([f"- `{cell(w['tag'])}`: {w['n']}" for w in r["wishes"]] or ["None yet."])
     return "\n".join(out) + "\n"

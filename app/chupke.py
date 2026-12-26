@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, FiniteFloat
 
 import config
-from chupke import engine, levels, practice, report, sounds
+from chupke import engine, levels, pack, practice, report, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import BudgetExceeded
@@ -213,6 +213,11 @@ def get_markdown(mode: Mode = "sarvam"):
                              headers={"Content-Disposition": f'attachment; filename="chupke-findings-{mode}.md"'})
 
 
+@router.get("/api/chupke/pack.zip")
+def get_pack(mode: Mode = "sarvam"):
+    return Response(pack.build(mode), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="chupke-for-sarvam-{mode}.zip"'})
+
+
 @router.get("/api/chupke/fixed")
 def fixed_price(mode: Mode, takes: int = 2, langs: str = "hindi,english"):
     names = [x for x in langs.split(",") if x in engine.NORMAL]
@@ -262,10 +267,13 @@ def next_ear(mode: Mode = "sarvam"):
     """A random sentence nobody has labelled. The computer's answer is not sent, so it cannot influence anyone."""
     con = engine.db()
     done = {(r["turn_id"], r["part"]) for r in con.execute("SELECT turn_id, part FROM chupke_ears")}
-    rows = [store.decode(r) for r in con.execute("SELECT id, result_json FROM chupke_turns WHERE mode=? AND audio_path IS NOT NULL", [mode])]
+    rows = [store.decode(r) for r in con.execute("SELECT id, source, level, result_json FROM chupke_turns WHERE mode=? AND source NOT IN ('calibration','demo') AND audio_path IS NOT NULL", [mode])]
     con.close()
-    todo = by_state((r["id"], i, p["heard"]) for r in rows for i, p in pieces(r["result"]).items()
-                   if p["heard"] != "unclear" and p["end"] - p["start"] > (0.4 if i >= 0 else 0) and (r["id"], i) not in done)
+    open_ = [(r["id"], i, p["heard"], r["source"] == "study" and studies.counts(r["level"], i, len(r["result"]["parts"]))) for r in rows for i, p in pieces(r["result"]).items()
+             if p["heard"] != "unclear" and p["end"] - p["start"] > (0.4 if i >= 0 else 0) and (r["id"], i) not in done]
+    # The sentences behind the big findings come first, so the first answers are worth the most.
+    first = [x[:3] for x in open_ if x[3]]
+    todo = by_state(first or [x[:3] for x in open_])
     if not todo:
         return dict(turn=None, done=len(done))
     tid, part, _ = random.choice(random.choice(list(todo.values())))  # a similar number of each kind

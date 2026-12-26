@@ -262,12 +262,14 @@ class Studio:
                 except (Problem, ValueError) as e:
                     store.insert(con, "chupke_retests", dict(turn_id=tid, kind=f"fix:{fix}", failed=None, detail=str(e)))
                     continue
+                path = config.DATA / "chupke" / "clips" / f"{tid}-{fix}-{n}.wav"
+                path.write_bytes(t["res"].audio)
                 r = t["result"]
                 ok = [p["ok"] for p in r["parts"]] if row["kind"] == "style" else [{"ok": True, "unclear": None}.get(s["status"], False) for s in r["sounds"]]
                 failed = 1 if False in ok else None if None in ok or not ok else 0
-                store.insert(con, "chupke_retests", dict(turn_id=tid, kind=f"fix:{fix}", failed=failed, detail=script, request_id=t["res"].request_id, transcript=t["transcript"]))
+                store.insert(con, "chupke_retests", dict(turn_id=tid, kind=f"fix:{fix}", failed=failed, detail=script, request_id=t["res"].request_id, audio_path=str(path.relative_to(config.DATA)), transcript=t["transcript"]))
 
-    def study_jobs(self, mode, takes):
+    def study_jobs(self, mode, takes, arms=None):
         """What is still missing for `takes` clips of every arm on every voice. A second run only fills the gaps."""
         con = db()
         try:
@@ -275,11 +277,11 @@ class Studio:
                 "SELECT level, lang, voice, COUNT(*) FROM chupke_turns WHERE source='study' AND mode=? GROUP BY 1,2,3", [mode])}
         finally:
             con.close()
-        return [(arm, lang, v) for arm in studies.ARMS for lang in ("hindi", "english") for v in CAST[mode][lang] for _ in range(takes - have.get((arm, lang, v), 0))]
+        return [(arm, lang, v) for arm in arms or studies.ARMS for lang in ("hindi", "english") for v in CAST[mode][lang] for _ in range(takes - have.get((arm, lang, v), 0))]
 
-    async def run_studies(self, mode, takes):
+    async def run_studies(self, mode, takes, arms=None):
         """Arms are mixed, so a slow minute at Sarvam cannot favour one of them."""
-        jobs = self.study_jobs(mode, takes)
+        jobs = self.study_jobs(mode, takes, arms)
         random.shuffle(jobs)
         await self.many(jobs, lambda con, arm, lang, v: self.keep(con, mode, studies.LEVEL, studies.ARMS[arm][lang], None, v, lang, 1.0, 1, "study", name=arm))
 

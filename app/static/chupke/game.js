@@ -1,4 +1,4 @@
-import * as mic from '/static/chupke/mic.js';
+import * as mic from './mic.js';
 const $ = (s) => document.querySelector(s);
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const STATE = { whisper: 'Whisper', normal: 'Full voice', shout: 'Shout', unclear: 'Not sure', silence: 'Pause', laugh: 'Laugh', cry: 'Cry', sigh: 'Sigh', cough: 'Cough' };
@@ -6,6 +6,8 @@ const PLACE = [-68, 0, 68]; // needle angle for whisper, normal and shout
 const best = JSON.parse(localStorage.getItem('chupke-best') || '{}');
 const drafts = {}, NEXT = { normal: 'whisper', whisper: 'shout', shout: 'normal' }, SOUNDS = ['laugh', 'cough', 'cry', 'sigh'];
 let setup, level, code, tries = 1, world, drawn, last, busy = false, playing = 0, poll, cards = [], chosen = false, take = null;
+
+const clip = window.chupkeClip || ((path) => path); // the recorded demo keeps its clips elsewhere
 
 async function api(path, body) {
   const r = await fetch('/api/chupke' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -79,7 +81,7 @@ function wording(on) {
 
 function open(x) {
   stop(); mic.cancel();
-  level = x; tries = 1; code = String(1000 + Math.floor(Math.random() * 9000));
+  level = x; tries = 1; code = setup.code || String(1000 + Math.floor(Math.random() * 9000));
   $('#brief h2').textContent = x.title + (x.id === 'code' ? ': ' + code : '');
   $('#brief p').replaceChildren(x.brief + ' ', make('b', x.tip));
   $('#speed').hidden = !x.limit; $('#pace').value = '1';
@@ -110,7 +112,7 @@ async function say(e) {
   try {
     const r = await api('/turn', { mode: m, level: level.id, script: script(), voice: v, lang: l, pace: +$('#pace').value, code: level.id === 'code' ? code : null, attempt: tries });
     await drawn; world?.thinking(false);
-    if (r.outcome === 'edit') { $('#tips').textContent = r.tips.join(' '); return; }
+    if (r.outcome === 'edit') { if (r.cards) { cards = r.cards.map((c) => ({ ...c })); draw(); } $('#tips').textContent = r.tips.join(' '); return; }
     const o = setup.order[m][l]; o.push(...o.splice(o.indexOf(v), 1)); // the next scene gets another voice
     last = r;
     await perform(r);
@@ -161,7 +163,7 @@ function stop() { playing++; sound?.pause(); sound = null; clearInterval(poll); 
 // Plays the clip and moves everything from the audio's own clock.
 async function perform(r, replay = false) {
   stop();
-  const mine = playing, audio = sound = new Audio(`/api/chupke/turn/${r.id}/audio`);
+  const mine = playing, audio = sound = new Audio(clip(`/api/chupke/turn/${r.id}/audio`));
   $('#lines').replaceChildren(...r.parts.map((p) => make('li', p.text)));
   $('#strip').replaceChildren(...r.moments.map((m) => make('span', null, m.state)), make('i'));
   const cells = $('#strip').children, rows = $('#lines').children, needle = $('#needle');
@@ -228,8 +230,8 @@ async function finish(r) {
   const NOTE = { ok: (s) => s.status === 'ok' ? `${STATE[s.kind]}, as you asked` : 'Mournful enough to scare him', missing: () => 'It never came', moved: () => 'It came in the wrong place', other: (s) => `It sounded like a ${s.heard}`, unclear: () => 'Too close to call' };
   const row = (text, ok, note) => { const li = make('li', null, ok == null ? 'maybe' : ok ? 'yes' : 'no'); li.append(make('span', text), make('small', note)); return li; };
   const low = (x) => STATE[x].toLowerCase(), wrong = (p) => p.asked !== p.need && p.need && p.heard !== p.need;
-  const items = r.parts.map((p) => row(p.text, wrong(p) ? false : p.heard === 'unclear' ? null : p.heard === p.asked || p.ok,
-    wrong(p) ? `You asked for a ${low(p.asked)}. This scene needs a ${low(p.need)}` : p.heard === 'unclear' ? 'Too close to call' : p.heard === p.asked ? `${STATE[p.heard]}, as you asked` : p.ok ? STATE[p.heard] : `You asked for a ${low(p.asked)}. Mithu used a ${low(p.heard)}`));
+  const items = r.parts.map((p) => row(p.text, wrong(p) ? false : p.quiet ? true : p.heard === 'unclear' ? null : p.heard === p.asked || p.ok,
+    wrong(p) ? `You asked for a ${low(p.asked)}. This scene needs a ${low(p.need)}` : p.quiet ? 'Quiet enough for him' : p.heard === 'unclear' ? 'Too close to call' : p.heard === p.asked ? `${STATE[p.heard]}, as you asked` : p.ok ? STATE[p.heard] : `You asked for a ${low(p.asked)}. Mithu used a ${low(p.heard)}`));
   for (const s of [...(r.sounds || [])].sort((a, b) => a.pos - b.pos).reverse()) items.splice(s.pos, 0, row(STATE[s.kind], s.game === 'ok' ? true : s.game === 'unclear' ? null : false, NOTE[s.game](s)));
   $('#heard').replaceChildren(...items);
   const h = $('#notes'); h.replaceChildren();
@@ -249,11 +251,14 @@ function follow(r) {
     if (last !== r) return clearInterval(poll);
     if (!d) return;
     const same = d.rows.filter((x) => x.kind === 'same'), bad = same.filter((x) => x.failed).length, tried = d.rows.filter((x) => x.kind.startsWith('fix:') && x.failed != null);
-    const best = Object.keys(d.names).map((k) => { const t = tried.filter((x) => x.kind === 'fix:' + k); return { name: d.names[k], n: t.length, ok: t.filter((x) => !x.failed).length }; }).filter((x) => x.ok).sort((a, b) => b.ok / b.n - a.ok / a.n)[0];
+    const best = Object.keys(d.names).map((k) => { const t = tried.filter((x) => x.kind === 'fix:' + k); return { name: d.names[k], clip: t.find((x) => !x.failed)?.id, n: t.length, ok: t.filter((x) => !x.failed).length }; }).filter((x) => x.ok).sort((a, b) => b.ok / b.n - a.ok / a.n)[0];
     $('#again').textContent = same.length < r.retesting && d.running ? `Was that bad luck or a real bug? Sending the same line again, ${same.length} of ${r.retesting}.`
       : !d.running && !bad ? (same.length ? `The same line was fine ${same.length} more times, so this was bad luck.` : 'This line could not be checked again.')
       : `The same line went wrong again in ${bad} of ${same.length} tries. ` + (d.running ? 'Now looking for what fixes it.' : tried.length ? (best ? `What helped most: ${best.name}, right in ${best.ok} of ${best.n}.` : 'Nothing we tried fixed it.') + ' Saved in Findings.' : 'Saved in Findings.');
-    if (!d.running) clearInterval(poll);
+    if (!d.running) {
+      clearInterval(poll);
+      if (best && bad) { const b = make('button', 'Hear the version that worked'); b.type = 'button'; b.onclick = () => { if (busy) return; sound?.pause(); sound = new Audio(clip(`/api/chupke/retest/${best.clip}/audio`)); sound.play().catch(() => {}); }; $('#again').append(make('br'), b); }
+    }
   };
   look(); poll = setInterval(look, 1500);
 }
@@ -261,7 +266,7 @@ function follow(r) {
 (async () => {
   try { setup = await api(''); } catch (e) { $('#loading').remove(); $('#fail').hidden = false; $('#fail').textContent = `The game could not start: ${e.message}`; return; }
   try {
-    const load = () => import('/static/chupke/world.js');
+    const load = () => import('./world.js');
     const { World } = await load().catch(load); // one more try if a file did not arrive
     world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   } catch (e) { console.error(e); $('#fail').hidden = false; $('#fail').textContent = 'The 3D scene needs WebGL, which this browser has switched off. You can still play with sound and the meter.'; }

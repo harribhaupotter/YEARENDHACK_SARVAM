@@ -33,7 +33,7 @@ textarea{width:100%;resize:none;font-size:1.15rem;line-height:1.5;background:#0b
 #lines{list-style:none;margin:0 0 12px;padding:0;font-size:1.15rem;display:flex;flex-wrap:wrap;gap:4px 10px}#lines li{color:var(--mute);transition:color .15s}#lines li[data-on]{color:var(--ink)}
 #strip{height:22px;display:flex;border-radius:5px;overflow:hidden;background:#0b1130;position:relative}#strip span{flex:1}#strip i{position:absolute;inset:0 auto 0 0;width:2px;background:var(--ink)}
 .whisper{--c:var(--whisper)}.normal{--c:var(--normal)}.shout{--c:var(--shout)}.unclear{--c:var(--unclear)}.laugh,.cry,.sigh,.cough{--c:var(--noise)}
-#strip span{background:var(--c,transparent);opacity:.2}#strip span.on{opacity:1}
+#strip span{background:#26315f}#strip span.silence{background:none}#strip span.on{background:var(--c,transparent)}#again button{margin-top:8px}
 #result{display:grid;grid-template-columns:minmax(260px,1fr) 1.5fr;gap:22px;max-height:calc(100vh - 90px);overflow:auto;outline:0}
 .verdict{display:flex;flex-direction:column;gap:10px}.verdict h2{font:600 1.6rem/1.15 Georgia,"Times New Roman",serif}
 #result[data-outcome=success] h2{color:var(--good)}#result[data-outcome=caught] .verdict h2{color:var(--shout)}#result[data-outcome=retry] .verdict h2{color:var(--whisper)}
@@ -45,6 +45,7 @@ textarea{width:100%;resize:none;font-size:1.15rem;line-height:1.5;background:#0b
 #scores{margin-top:12px;font-size:.92rem;color:var(--mute)}#scores summary{cursor:pointer}#scores .cards{margin-top:10px}#notes p{margin-top:8px}
 #loading{position:fixed;inset:34vh 0 auto;text-align:center;color:var(--mute);font-size:1.1rem}
 #fail{position:fixed;inset:80px 20px auto;background:var(--panel);padding:16px;border-radius:12px}
+#about{display:none}.demo #about{display:block;color:var(--mute);font-size:.88rem}.demo :is(#mic,#words,#speed,#relearn,#settings label:has(#voice),#settings label:has(#mode)){display:none!important}
 /* the line, as cards */
 #line{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:5px;text-align:left;background:#0b1130;border:1px solid var(--line);padding:9px 14px;font-size:1.12rem;line-height:1.4;min-width:92px}
