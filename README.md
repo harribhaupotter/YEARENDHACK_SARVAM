@@ -55,8 +55,11 @@ times in all 11 languages. Clips that could not be judged are left out, so total
 |---|---|---|
 | A four-digit code | 55 of 55 | 93% to 100% |
 | A shout, then a whisper | 54 of 54 | 93% to 100% |
-| A shout | 52 of 55 | 85% to 98% |
-| A laugh, cry, sigh or cough | 111 of 122 | 85% to 95% (43 could not be judged) |
+| A shout | 55 of 55 | 93% to 100% |
+| A laugh | 52 of 52 | 93% to 100% (3 could not be judged) |
+| A cough | 51 of 52 | 90% to 100% (3 could not be judged) |
+| A cry | 23 of 26 | 71% to 96% (29 could not be judged) |
+| A sigh | 18 of 25 | 52% to 86% (30 could not be judged) |
 | One whispered sentence | 185 of 205 | 85% to 94% |
 | A fast whisper, every key word heard | 45 of 55 | 70% to 90% |
 | Four whispered sentences | 31 of 49 | 49% to 75% |
@@ -66,6 +69,30 @@ times in all 11 languages. Clips that could not be judged are left out, so total
   (Bimal), but in 0 of 5 for Kannada (Suchitra). With one or two voices per language, voice and language cannot be told apart.
 - **Most lost words are one letter off** ("pillow" for "pillar"), in whispers. Saaras may have misheard them, so listen first.
 - The normal voice was only tested together with a sound or a shout, and nobody has checked these clips by ear.
+
+**The listening scenes** (`hear/`, `app/hear.py`). After five of the scenes the player becomes Meera or a guard and uses their own
+ears: turn the lock to the code, say where the whisper stopped, name the sound or the emotion behind the curtain, or find the message
+that was cut and joined. The words stay hidden until the answer is in, and the page never says if it was right. The story goes on
+either way. `/chupke/listen` has only these scenes, one after another. The clips are made once, with `python -m hear.bank make 150`
+(at most 150 credits; a second run fills the gaps), so everybody judges the same ones. About one in six is a control with a known
+answer. Somebody with four or more controls and under 75% of them right is left out. The texts are in `hear/words.yaml`. Claude wrote
+them and only checked them by translating them back, so have native speakers read them.
+
+**The wide test** (`probe/`). `python -m probe.run screen 4 650` reads 478 difficult texts four times: names, prices, formulas, mixed
+languages, links, messy characters, broken tags, repeated words. 298 of them come from a public set by Sarvam, which is downloaded
+with `python -m probe.run get` and is not in git because of its licence. Saaras writes down each clip, and two language models compare
+that with the script. Both must see a problem. `confirm 30 30 650` then makes 30 new takes of the 30 worst texts, and only those say
+how often a text fails. `chapter 650` reads a long text per language and compares the joins between requests with the sentence breaks
+inside one. The last number is always the most credits this test may use in total. `recheck`, `second` and `compare` are explained in
+`probe/run.py`. The results are at `/breaks`. **A mark is a suspicion until somebody has listened.**
+
+**How to fix a word.** `python -m probe.fixes 25` sends a failing sentence as it is, with a pronunciation dictionary, and spelled
+another way, ten times each. On 27 December 2026 a Hindi sentence that starts with "Workshop" was right 0, 10 and 10 times, and
+"₹10,450" in Kannada 0, 0 and 10 times (it says 10,400). Sarvam's page says dictionaries are only for v3 and v4 Flash, but Pro uses them.
+
+**Read a page** (`book/`, `app/read.py`). `/read` takes a photo, a PDF or pasted text. Document AI finds the words, language detection
+picks the voice, transliteration writes English words in the page's own script, Bulbul reads, Saaras listens, and Sarvam-105B helps
+to mark what may be wrong. The page is sent to Sarvam. The limit is `CAP` in `book/page.py`, 60 credits in total.
 
 **The words** are in `chupke/lines.yaml`, and the three choices of each scene in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
@@ -146,6 +173,9 @@ fixed test), `chupke/studies.py` (questions), `chupke/pack.py`, `chupke/demo.py`
 | `/chupke` | The game, in 11 languages |
 | `/chupke/free` | Free play: your own words, the microphone and every setting, in Hindi and English |
 | `/chupke/findings` | What the game found |
+| `/chupke/listen` | Only the listening scenes |
+| `/breaks` | What breaks: the wide test, 30 takes of the worst texts, and what people heard |
+| `/read` | Read a page: a photo or PDF becomes a checked recording |
 | `/tests` | Testing room: links to every tool |
 | `/voice-tests`, `/lab`, `/arena` | Live voice tests, stress tests, blind arena |
 

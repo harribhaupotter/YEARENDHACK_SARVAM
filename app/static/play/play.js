@@ -1,12 +1,12 @@
 // Chupke. One tap sends Mithu. The server writes the line and judges the clip; the 3D haveli reacts to it.
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null && k !== false)); return e; };
-let S, L, lang = localStorage.getItem('chupke-tongue') || 'hindi', at = -1, world, code, tries, sound, run = 0; // run: a new number stops whatever was playing
+let S, L, H, lang = localStorage.getItem('chupke-tongue') || 'hindi', at = -1, world, code, tries, sound, run = 0; // run: a new number stops whatever was playing
 const won = new Set(), night = []; // night: every line sent in this game, for the report
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-async function api(path, body) {
-  const r = await fetch('/api/chupke' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+async function api(path, body, root = '/api/chupke') {
+  const r = await fetch(root + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong on the server. Look at its terminal window.');
   return data;
@@ -39,6 +39,8 @@ function start() {
     const b = button(x.name, () => { speak(k); localStorage.setItem('chupke-tongue', k); start(); $('#langs [aria-pressed=true]').focus(); }); b.lang = x.code; b.setAttribute('aria-pressed', k === lang); return b;
   }));
   panel(text('line', L.intro), langs, row(button(L.ui.play, () => { won.clear(); night.length = 0; open(0); }, 'go')), !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear Mithu.'));
+  if (listening) $('#panel .go').replaceWith(button(W().only, () => ear(null, null), 'go'));
+  else if (H) $('#panel .row').append(el('a', { className: 'btn', href: '/chupke/listen', textContent: W().only }));
 }
 
 function open(i) { stop(); at = i; tries = 1; code = String(1000 + Math.floor(Math.random() * 9000)); steps(); stage(); tell([L.scenes[i].story], choose); }
@@ -127,9 +129,67 @@ function result(r, c, good) {
   const s = L.scenes[at], last = L.scenes.length - 1, slip = !good && r.outcome === 'retry';
   if (good) won.add(s.id); else if (!slip) tries++;
   steps();
-  const onward = () => (at < last ? open(at + 1) : end()), hear = r.parts.length > 0 && button(L.ui.hear, () => { sound?.pause(); play(r, run, true).catch(() => {}); });
+  const go = () => (at < last ? open(at + 1) : end()), onward = () => (H && EARS[s.id] ? ear(EARS[s.id], go) : go()), hear = r.parts.length > 0 && button(L.ui.hear, () => { sound?.pause(); play(r, run, true).catch(() => {}); });
   panel(text('verdict ' + (good ? 'won' : slip ? 'slipped' : 'caught'), good ? L.ui.won : slip ? L.ui.slipped : L.ui.caught),
     good ? row(button(L.ui.next, onward, 'go'), hear) : slip ? row(button(L.ui.again, () => send(c), 'go'), button(L.ui.next, onward), hear) : row(button(L.ui.choose, choose, 'go'), hear));
+}
+
+// ---- the player's own ears ----
+// After some scenes the player becomes Meera or a guard and hears a saved clip. What they do next is the measurement, so the
+// words stay hidden until they have answered, and nothing says if the answer was right.
+const EARS = { corridor: 'fade', signal: 'join', code: 'code', party: 'sound', ghost: 'emotion' }, EACH = 2;
+let place; // the scene behind a clip, kept for a world that loads late
+const listening = location.pathname.endsWith('/listen'), W = () => H.words[lang];
+const me = (() => { let id = localStorage.getItem('chupke-ears'); if (!id) { id = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('chupke-ears', id); } return id; })();
+const native = () => localStorage.getItem('chupke-native-' + lang);
+
+// kind: what to judge, or null for a mix. then: what comes after EACH clips, or null to go on until there are none left.
+async function ear(kind, then, left = EACH) {
+  stop(); const mine = run, w = W();
+  if (native() == null) {
+    const say = (v) => () => { localStorage.setItem('chupke-native-' + lang, v); ear(kind, then, left); };
+    panel(text('do', w.native), row(button(w.mine, say('1'), 'go'), button(w.other, say('0')))); return;
+  }
+  let c; try { ({ clip: c } = await api(`/next?lang=${lang}&player=${me}${kind ? '&kind=' + kind : ''}`, null, '/api/hear')); } catch (e) { console.error(e); }
+  if (mine !== run) return;
+  if (!c) { if (then) then(); else panel(text('line', w.done), row(button(L.ui.restart, start, 'go'))); return; }
+  if (listening) world?.setLevel(place = Object.keys(EARS).find((k) => EARS[k] === c.kind));
+  world?.lock('');
+  const heard = new Set(); let plays = 0, since;
+  const answers = el('div', { className: 'answers', hidden: true }), ask = text('note', ' '), pips = c.spans && el('div', { className: 'pips' }, ...c.spans.map((_, i) => el('span', { textContent: i + 1 })));
+  const sides = Array.from({ length: c.sides }, (_, i) => button(c.sides > 1 ? `▶ ${[w.first, w.second][i]}` : `▶ ${w.listen}`, () => hearClip(i), i ? '' : 'go'));
+
+  async function hearClip(i) {
+    sound?.pause(); const audio = sound = new Audio(`/api/hear/clip/${c.id}/${i + 1}`); plays++;
+    audio.onended = () => { if (mine !== run) return; heard.add(i); pips?.querySelectorAll('span').forEach((s) => s.removeAttribute('data-on')); if (heard.size === c.sides && answers.hidden) { answers.hidden = false; ask.textContent = w['ask_' + c.kind]; since = performance.now(); } };
+    audio.ontimeupdate = () => pips && [...pips.children].forEach((s, k) => s.toggleAttribute('data-on', audio.currentTime >= c.spans[k][0] - 0.1 && audio.currentTime <= c.spans[k][1] + 0.1));
+    await audio.play().catch(() => { if (mine === run) ask.textContent = 'Your browser blocked the sound. Allow sound for this page and try again.'; });
+  }
+  async function answer(value) {
+    sound?.pause(); answers.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    try {
+      const r = await api('/answer', { clip: c.id, player: me, answer: value, native: native() === '1', ms: Math.round(performance.now() - since), replays: Math.min(99, plays - c.sides), origin: listening ? 'listen' : 'game' }, '/api/hear');
+      if (mine !== run) return;
+      const next = () => (then && left <= 1 ? then() : ear(kind, then, left - 1));
+      panel(text('note', w.saved), text('said', r.said), row(button(L.ui.next, next, 'go')));
+    } catch (e) { if (mine === run) panel(text('line', e.message), row(button(L.ui.next, () => (then ? then() : ear(kind, then)), 'go'))); }
+  }
+
+  if (c.kind === 'code') answers.append(...wheels(answer));
+  else {
+    const label = { never: w.never, none: w.none }, name = (o) => label[o] || (c.kind === 'join' ? [w.first, w.second][o - 1] : c.kind === 'emotion' ? w.feelings[o] : L.ways[o] || o);
+    const last = ['never', 'none', 'neutral'], order = ['sound', 'emotion'].includes(c.kind) ? [...c.options].sort((a, b) => last.includes(a) - last.includes(b) || Math.random() - 0.5) : c.options;
+    answers.append(...order.map((o) => button(name(o), () => answer(o))));
+  }
+  panel(text('line', w[c.kind]), row(...sides), pips, ask, answers);
+}
+
+// The lock: tapping digits turns the four wheels in the scene.
+function wheels(done) {
+  let code = ''; const show = el('output', { className: 'lock' }), ok = button(L.ui.next, () => done(code), 'go');
+  const draw = () => { show.textContent = code.padEnd(4, '·').split('').join(' '); ok.disabled = code.length < 4; world?.lock(code); };
+  const keys = el('div', { className: 'keys' }, ...'1234567890'.split('').map((d) => button(d, () => { if (code.length < 4) { code += d; draw(); } })), button('⌫', () => { code = code.slice(0, -1); draw(); }));
+  draw(); return [show, keys, ok];
 }
 
 function end() { stop(); steps(); tell(L.ending, report); }
@@ -142,7 +202,7 @@ async function report() {
   const by = Object.fromEntries(d.turns.map((x) => [x.id, x])), of = (r) => `${r.k} / ${r.n}`, name = (k) => L.ways[k] || w.unsure;
   const first = L.scenes.map((_, i) => night.find((x) => x.scene === i)).filter(Boolean);
   const number = (label, value) => el('div', {}, el('b', { textContent: value }), el('span', { textContent: label }));
-  const use = (u) => el('li', {}, el('b', { textContent: L.uses[u.use] }), el('span', { className: 'note', textContent: `${u.now.n ? `${w.now}: ${of(u.now)} · ` : ''}${w.all}: ${of(u.all)}${u.early ? ` (${w.early})` : ''}` }));
+  const use = (u) => el('li', {}, el('b', { textContent: L.uses[u.use] || L.ways[u.use] }), el('span', { className: 'note', textContent: `${u.now.n ? `${w.now}: ${of(u.now)} · ` : ''}${w.all}: ${of(u.all)}${u.early ? ` (${w.early})` : ''}` }));
   const group = (title, cls, items) => items.length > 0 && el('section', {}, el('h2', { className: cls, textContent: title }), el('ul', {}, ...items.map(use)));
   const line = (x) => {
     const r = by[x.id] || {}, state = r.ok === true ? ['won', w.did] : r.ok === false ? ['caught', w.slip] : ['note', w.unsure];
@@ -175,8 +235,8 @@ function tags() {
 }
 
 try {
-  S = await api('/play'); speak(lang); $('#tongue').onclick = start; start();
-  try { const { World } = await import('/static/chupke/world.js'); world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); stage(); } catch (e) { console.error(e); } // it can be played without 3D
+  S = await api('/play'); H = await api('/words', null, '/api/hear').catch(() => null); speak(lang); $('#tongue').onclick = start; start();
+  try { const { World } = await import('/static/chupke/world.js'); world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); if (place) world.setLevel(place); else stage(); } catch (e) { console.error(e); } // it can be played without 3D
   window.chupke = { get world() { return world; } };
   tags();
 } catch (e) { $('#panel').textContent = `The game could not start: ${e.message}`; }

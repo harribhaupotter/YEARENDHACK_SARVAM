@@ -65,7 +65,8 @@ class Problem(Exception):
 
 
 class Studio:
-    def __init__(self):
+    def __init__(self, run="chupke", cap=None):
+        self.run, self.cap = run, cap  # whose credits are spent, and the most it may spend. None: the game's own limit
         self.tts = self.http = None
         self.player, self.quiet = asyncio.Semaphore(3), asyncio.Semaphore(1)  # retests never use the player's places
         self.locks, self.bases, self.jobs, self.checking = {}, {}, set(), set()
@@ -85,10 +86,9 @@ class Studio:
             await self.http.aclose()
         self.tts = self.http = None
 
-    @staticmethod
-    def budget(con):
+    def budget(self, con):
         try:
-            return Budget(con, "chupke", "live", config.CHUPKE_CREDITS)
+            return Budget(con, self.run, "live", self.cap or config.CHUPKE_CREDITS)
         except SystemExit as e:  # meant for the command line. Here it would stop the whole server
             raise Problem(str(e)) from None
 

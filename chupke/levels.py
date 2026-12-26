@@ -444,7 +444,7 @@ def judge(level, script, code, moments, duration, transcript, heard_words, attem
     digits = None
     if level["id"] == "code":
         spoken = [T.NORMAL_DIGITS.get(w, w) for w in T.words(transcript or "")]
-        digits = "".join(w for w in spoken if w.isdigit())[:4] if transcript is not None else ""
+        digits = "".join(w for w in spoken if w.isdigit()) if transcript is not None else ""
     return dict(outcome=outcome, fault=first[1] if first else None, kind=first[2] if first else None, headline=headline,
                 detail=first[4] if first else "Every sentence landed the way the scene needed.", events=events, parts=checked, sounds=heard_sounds, words=heard_words,
                 end=round(end, 2), you=dict(total=total(you), rows=you), voice=dict(total=total(voice), rows=voice),

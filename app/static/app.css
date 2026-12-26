@@ -50,3 +50,4 @@ dialog::backdrop{background:#0009}dialog h2{margin-top:0}dialog label{display:fl
 .site nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}.site nav a[aria-current]{background:#1b2657;color:#fff}
 .site .brand{font:600 1.15rem/1 Georgia,"Times New Roman",serif;color:#f4b04a;padding-left:0}.site .play{background:#f4b04a;color:#241603;font-weight:650;padding:7px 16px}.site .play:hover{color:#241603}
 @media(max-width:640px){.site{flex-wrap:wrap;padding:8px 14px}.site nav{order:3;flex-basis:100%}.site .play{margin-left:auto}}
+.clip{border-top:1px solid var(--line);padding:12px 0 4px;display:grid;gap:6px}.clip code{font-size:.82rem;color:var(--mute);overflow-wrap:anywhere}.ear{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ear button{padding:8px 14px}

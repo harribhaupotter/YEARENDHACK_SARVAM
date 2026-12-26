@@ -17,8 +17,15 @@ for n, words in enumerate([
         DIGITS[word] = str(n)
 
 
+# Older Malayalam text writes a final consonant as letter + virama + joiner. It is the same letter as the newer single character.
+CHILLU = {"ന്\u200d": "ൻ", "ര്\u200d": "ർ", "ല്\u200d": "ൽ", "ള്\u200d": "ൾ", "ണ്\u200d": "ൺ", "ക്\u200d": "ൿ"}
+
+
 def tokens(text):
-    """Lowercase words. Keeps Indic vowel signs, which \\w would strip."""
+    """Lowercase words. Keeps Indic vowel signs, which \\w would strip. A missing nukta is not counted here: ज़ or ज is for a listener to judge."""
+    for old, new in CHILLU.items():
+        text = text.replace(old, new)
+    text = re.sub("[\ufe00-\ufe0f]", "", text)  # says how an emoji is drawn, and is not a word
     text = unicodedata.normalize("NFD", text).replace("\u093c", "")  # nukta: ज़ = ज
     text = unicodedata.normalize("NFC", text).replace("ँ", "ं").lower()
     text = re.sub(r"(?<=\d),(?=\d)", "", text)
@@ -65,6 +72,8 @@ def _find(toks, form):
                     break
                 joined += nums[j]
                 if joined == want[0]:
+                    if j + 1 < len(nums) and nums[j + 1].isdigit() and len(nums[j + 1]) == 1 and len(nums[j]) == 1:
+                        break  # "4 7 1 5 6" is not 4715: one more digit was said
                     return i, j + 1
                 if not want[0].startswith(joined):
                     break
@@ -73,6 +82,17 @@ def _find(toks, form):
         if toks[i:i + len(want)] == want:
             return i, i + len(want)
     return None
+
+
+def mend(script, heard):
+    """Saaras can write the है after a number as one more digit, छह (6): "OTP 482915 है" comes back as "4829156".
+    Six such clips were checked by ear on 26 December 2026 and the voice was right, so that 6 is taken off again."""
+    said = "".join(NORMAL_DIGITS.get(t, t) if t in NORMAL_DIGITS or t.isdigit() else " " for t in tokens(heard)).split()
+    for n in re.findall(r"(\d(?: ?\d){3,}) है", " ".join(tokens(script))):
+        n = n.replace(" ", "")
+        if n + "6" in said:
+            heard = re.sub(r"\s*".join(n) + r"\s*(?:6|छह|छः|छे)(?!\d)(\s*है)?", n + " है", heard)
+    return heard
 
 
 def mask_entities(toks, entities):

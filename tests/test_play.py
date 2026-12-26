@@ -78,7 +78,7 @@ def test_sayings_and_the_old_story_are_gone(api):
 
 def test_the_story_is_whole_in_every_language():
     want = levels.STORY["english"]
-    assert set(levels.STORY) == set(levels.LINES) and list(want["beats"]) == [x["id"] for x in levels.LEVELS] and set(want["uses"]) == set(ending.USES)
+    assert set(levels.STORY) == set(levels.LINES) and list(want["beats"]) == [x["id"] for x in levels.LEVELS] and set(want["uses"]) | set(ending.SOUNDS) == set(ending.USES)
     for lang, x in levels.STORY.items():
         assert x["intro"] and len(x["ending"]) == 3 and all(x["ending"]), lang
         for k in ("beats", "uses", "report"):
@@ -97,7 +97,7 @@ def test_a_clip_counts_for_what_was_asked_not_for_what_the_scene_needed():
     assert ending.uses(clip("code", [("whisper", "whisper")], facts=[False])) == dict(whisper=False, numbers=False)
     assert ending.uses(clip("time", [("whisper", "whisper")], facts=[True], pace=1.2)) == dict(whisper=True, fast=True)
     t = clip("party", [("normal", "normal")] * 2, [("laugh", "other", "cry"), ("cough", "missing", None)], [True])
-    assert ending.uses(t) == dict(sound=False) and ending.slips(t) == [dict(asked="laugh", heard="cry"), dict(asked="cough", heard=None)]
+    assert ending.uses(t) == dict(laugh=False, cough=False) and ending.slips(t) == [dict(asked="laugh", heard="cry"), dict(asked="cough", heard=None)]
 
 
 def test_the_report_adds_up(api):
@@ -125,3 +125,15 @@ def test_the_sweep_only_fills_gaps_and_uses_every_voice():
     store.insert(con, "chupke_turns", dict(id="s1", mode="sarvam", source="sweep", model="m", level="code", lang="odia", voice="v", attempt=1, payload_json="{}"))
     con.close()
     assert len(sweep.jobs(2)) == len(todo) - 1
+
+
+def test_a_lost_word_only_counts_against_its_own_sentence():
+    t = clip("distraction", [("shout", "shout"), ("whisper", "whisper")])
+    t["payload"]["text"] = "<shout>Hey, who is over there! <whisper>Meera, the gate is clear."
+    t["result"]["facts"] = [dict(name="gate", heard=False)]
+    assert ending.uses(t) == dict(shout=True, whisper=False, switch=True)
+
+
+def test_an_extra_digit_is_not_the_code():
+    assert levels.has(T.words("4 7 1 5"), ["4715"]) and levels.has(T.words("4715"), ["4715"])
+    assert not levels.has(T.words("4 7 1 5 6"), ["4715"]) and not levels.has(T.words("47156"), ["4715"])

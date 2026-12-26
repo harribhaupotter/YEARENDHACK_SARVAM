@@ -245,9 +245,9 @@ def test_amounts_in_words_are_right_but_wrong_digits_are_not(api):
     line = "आपके खाते से ₹1,25,000 कट गए हैं"
     facts = tests.transcript_facts(line, "आपके खाते से एक लाख पच्चीस हज़ार रुपये कट गए हैं", line)
     assert facts["wer"] == 0 and not facts["wrong_numbers"]
-    api.ears.answer = "आपका OTP 4829156 है"
+    api.ears.answer = "आपका OTP 4829157 है"
     d = go(api, "repeat", text="आपका OTP 482915 है", params=dict(takes=2))
-    assert d["verdict"] == "broke" and "heard 4829156 for 482915" in d["summary"]["clips"][0]["broken"][0]
+    assert d["verdict"] == "broke" and "heard 4829157 for 482915" in d["summary"]["clips"][0]["broken"][0]
 
 
 def test_plain_name_is_the_baseline_even_if_it_finishes_last(api):
