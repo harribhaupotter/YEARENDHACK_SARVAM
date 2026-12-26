@@ -13,6 +13,9 @@ Laughs, cries, sighs and coughs follow the same rules, with one more question: d
 """
 import re
 from difflib import SequenceMatcher
+from pathlib import Path
+
+import yaml
 
 from chupke import listen
 from chupke.sounds import ACCUSE, BREATH, SURE as SOUND_SURE
@@ -77,6 +80,10 @@ LEVELS = [
 ]
 SHOWN = ("id", "title", "goal", "brief", "rule", "watch", "tests", "starters", "limit", "par", "sentences", "listener")  # what the page gets
 BY_ID = {x["id"]: x for x in LEVELS}
+LINES = yaml.safe_load(Path(__file__).with_name("lines.yaml").read_text())  # {language: what the player reads and Mithu says}
+for _x in LINES.values():  # the key words in the other languages. Every script is different or close enough to share one list
+    for _f, _forms in zip([f for x in LEVELS for f in x["facts"]], _x["hear"]):
+        _f["accept"] = _f["accept"] + _forms
 
 
 def shown():
@@ -230,6 +237,7 @@ def as_heard(parts, moments):
 def check_parts(parts, where, moments, breath=None):
     """breath(start, end) is the second judge. When it disagrees that a voice slipped, the answer is "unclear"."""
     out = []
+    second_judge = lambda a, b: breath(a, b) if breath else None  # None: the piece is too short, or the judge could not run
     for p, (a, b) in zip(parts, where):
         room = EDGE_S if b - a > 4 * EDGE_S else 0
         ms = [m for m in moments if a + room <= m["t"] <= b - room and m["state"] != "silence"]
@@ -239,13 +247,14 @@ def check_parts(parts, where, moments, breath=None):
         if p["state"] == "whisper" and heard != "unclear":
             broke = breaks(ms, "whisper")
             heard, at = (broke[1], broke[0]) if broke else ("whisper", a)
-        second = breath(a, b) if breath and heard != p["state"] and "whisper" in (heard, p["state"]) and heard != "unclear" else None
+        second = second_judge(a, b) if heard != p["state"] and "whisper" in (heard, p["state"]) and heard != "unclear" else None
         if second is not None and (second > BREATH) == (p["state"] == "whisper"):
             heard = "unclear"
-        if heard == "unclear" and second is None and breath and p["state"] == "normal" and ms and breath(a, b) <= BREATH:
+        soft = second if second is not None else second_judge(a, b) if heard == "unclear" and ms else None
+        if heard == "unclear" and second is None and p["state"] == "normal" and soft is not None and soft <= BREATH:
             heard = "normal"  # nothing whispered in it, and nobody asked for a whisper
         # The judges disagree. The report says "unclear", but a guard sleeps through what the better judge calls a whisper.
-        quiet = heard == "unclear" and p["state"] == "whisper" and bool(breath) and bool(ms) and (second if second is not None else breath(a, b)) > BREATH
+        quiet = heard == "unclear" and p["state"] == "whisper" and bool(ms) and soft is not None and soft > BREATH
         out.append(dict(text=p["text"], asked=p["state"], heard=heard, ok=None if heard == "unclear" else heard == p["state"], quiet=bool(quiet), at=round(at, 2),
                         start=a, end=b, share={k: round(v, 2) for k, v in share.items()}))
     return out

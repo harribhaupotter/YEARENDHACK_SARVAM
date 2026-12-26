@@ -217,18 +217,6 @@ export class Character {
     }
   }
 
-  /** Dyes the clothes, not the skin, so that two people made from the same model can be told apart. */
-  tint(color) {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), dye = { value: new THREE.Color(color) };
-    m.onBeforeCompile = (s) => {
-      skinMaterial.onBeforeCompile(s); s.uniforms.dye = dye;
-      s.fragmentShader = s.fragmentShader.replace('varying float vKind;', 'uniform vec3 dye; varying float vKind;')
-        .replace('diffuseColor.rgb*=1.+is(5.)', 'diffuseColor.rgb*=mix(vec3(1.),dye,is(1.)+is(2.)+is(3.)+is(9.)); diffuseColor.rgb*=1.+is(5.)');
-    };
-    m.customProgramCacheKey = () => 'dyed';
-    this.meshes.forEach((mesh) => { mesh.material = m; });
-  }
-
   /** true: dressed as a party guest (turban and shawl, no headband, scarf or loot bag). Only the thief has a second look. */
   get disguise() { return !!this.guest; }
   set disguise(on) { this.guest = !!on; this.meshes.forEach((m, i) => { m.geometry = this.model.geos[i][on ? 1 : 0]; }); }

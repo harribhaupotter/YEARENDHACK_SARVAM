@@ -1,4 +1,4 @@
-"""Pages and API for the tests and the listening arena."""
+"""Pages and API for the 12 tests and the listening arena."""
 import json
 import random
 import uuid
@@ -13,7 +13,6 @@ import config
 from db import store
 from lab import arena, engine, tests
 from runner import cases, suites
-from story import sayings
 
 router = APIRouter()
 PAGE = config.ROOT / "app" / "static" / "lab.html"
@@ -69,8 +68,6 @@ def built_in(test_id):
     """Starter inputs. Languages without a voice of their own use the default one."""
     data = yaml.safe_load((config.ROOT / "cases" / "lab_inputs.yaml").read_text())
     items = list(data.get(test_id, []))
-    if test_id == "sayings":
-        items.append(sayings.lab_input())
     if test_id == "long":
         items += yaml.safe_load((config.ROOT / "cases" / "literature.yaml").read_text())
     return [dict(id=f"built-in-{i}", mine=False, speaker=cases.default_speakers()[x["lang"]]) | x for i, x in enumerate(items)]

@@ -139,7 +139,7 @@ def test_missing_facts_cost_nothing():
         for line in x["starters"].values():
             assert levels.preflight(x, line.replace("{code}", "4 7 1 5"), "4715")[0] == []
     for f in engine.FIXED:
-        for lang in engine.NORMAL:
+        for lang in engine.TESTED:
             assert levels.preflight(levels.BY_ID[f["level"]], f[lang], f.get("code"))[0] == []
 
 

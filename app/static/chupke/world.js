@@ -60,14 +60,6 @@ const LEVELS = {
     guards: [{ x: 1.75, z: -1.75, h: -0.2, state: 'posted', step: [1.45, -0.35], chase: [[1.5, 0.3], [-0.85, 0.2]] }],
     view: [0.2, 9, 3.6], small: [4.8, 3.7], focus: -0.25, rugs: [[-0.1, 0.2, 7.6, 2.2]], lanterns: [[-1.75, 2.9, -1.4], [1.55, 2.9, -1.4], [-4.6, 2.9, -1.2], [4.75, 2.9, -1.4], [-0.1, 2.85, 0.2]], urns: [],
   },
-  // The king's court, for the story game. The partner's place is taken by the moneylender.
-  darbar: {
-    stage: 'darbar', noBird: true, mood: 'party', disguise: true, decor: 'party', partnerKind: 'noble', partnerTint: '#7fae6a',
-    bays: ['niche', 'jaali', 'open', 'jaali', 'niche', 'door', 'jaali', 'niche'], door: 5, doorX: 3.1,
-    path: [-1.75, 2.6], thief: [-1.8, -0.2, 1], noble: [-0.1, -1.3, 0.05], partner: [1.75, -0.45, -0.75],
-    guards: [{ x: 4.35, z: -1.6, h: -0.5, state: 'posted', step: [3.9, -1.2] }],
-    view: [0.2, 9, 3.6], small: [4.8, 3.7], focus: -0.1, rugs: [[-0.1, 0.2, 7.6, 2.2]], lanterns: [[-1.75, 2.9, -1.4], [1.55, 2.9, -1.4], [-4.6, 2.9, -1.2], [4.75, 2.9, -1.4], [-0.1, 2.85, 0.2]], urns: [],
-  },
   ghost: {
     stage: 'ghost', mood: 'ghost', hoops: [[-0.1, 2.35, -1.9]],
     decor: 'ghost', bays: ['open', 'jaali', 'open', 'jaali', 'open', 'door', 'jaali', 'open'], door: 5, doorX: 3.4,
@@ -132,8 +124,7 @@ export class World {
     this.lights.forEach((l, i) => { const p = L.lanterns[i]; l.userData.base = p ? M.lamp : 0; l.color.set(M.flame); l.intensity = l.userData.base; if (p) l.position.set(p[0], p[1] - 0.5, p[2] + 0.35); });
 
     this.thief = new Character('thief', this.scene, this.mats.person);
-    this.partner = new Character(L.partnerKind || 'partner', this.scene, this.mats.person, this.mats.brass);
-    if (L.partnerTint) this.partner.tint(L.partnerTint);
+    this.partner = new Character('partner', this.scene, this.mats.person);
     this.partner.place(L.partner[0], L.partner[1], L.partner[2]); this.partner.pose = L.partnerPose || 'crouch';
     this.thief.disguise = !!L.disguise; this.partner.disguise = !!L.disguise;
     if (L.noble) {
@@ -451,7 +442,7 @@ export class World {
       if (this.L.follow) g.c.group.visible = Math.abs(g.c.group.position.x - (this.eye ?? 0)) < this.reach; }); // skip people far out of view
     T.update(dt, this.calm); this.partner.update(dt, this.calm);
     if (this.noble) { this.noble.c.update(dt, this.calm); this.noble.mood.update(dt, this.noble.c.at('head', this.tmp, 0, 0.14, 0), this.calm); }
-    this.mithu.update(this, dt, this.calm); if (this.L.noBird) this.mithu.bird.root.visible = false;
+    this.mithu.update(this, dt, this.calm);
     if (line && !end) this.ripples.emit(now - line.heard > 400 ? 'silence' : line.state, line.level, this.mithu.beak, dt);
     this.ripples.update(dt);
 

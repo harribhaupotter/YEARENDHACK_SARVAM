@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, FiniteFloat
 
 import config
-from chupke import engine, levels, pack, practice, report, sounds, studies
+from chupke import engine, levels, pack, play, practice, report, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import BudgetExceeded
@@ -19,7 +19,7 @@ from runner.clients import to_wav
 router = APIRouter()
 PAGES = config.ROOT / "app" / "static" / "chupke"
 Mode = Literal["sarvam", "practice"]
-Lang = Literal["hindi", "english"]
+Lang = Literal["hindi", "english"]  # the fixed test and the microphone
 
 
 class Turn(BaseModel):
@@ -27,8 +27,17 @@ class Turn(BaseModel):
     level: Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
     script: str = Field(min_length=1, max_length=config.CHAR_LIMIT)
     voice: str = Field(max_length=100)
-    lang: Lang
+    lang: Literal[tuple(levels.LINES)]
     pace: float = Field(1.0, ge=0.5, le=2.0)
+    code: str | None = Field(None, pattern=r"^[0-9]{4}$")
+    attempt: int = Field(1, ge=1, le=99)
+
+
+class Send(BaseModel):
+    """One tap in the game: the server knows the words, so the page only names the choice."""
+    lang: str = Field(max_length=20)
+    level: str = Field(max_length=20)
+    choice: int = Field(ge=0, le=9)
     code: str | None = Field(None, pattern=r"^[0-9]{4}$")
     attempt: int = Field(1, ge=1, le=99)
 
@@ -96,6 +105,12 @@ def price(cost, *args):
 
 @router.get("/chupke")
 def game():
+    return FileResponse(PAGES.parent / "play" / "index.html")
+
+
+@router.get("/chupke/free")
+def free():
+    """The same scenes with your own words, the microphone and every setting."""
     return FileResponse(PAGES / "index.html")
 
 
@@ -118,10 +133,25 @@ def setup():
                 levels=levels.shown())
 
 
+@router.get("/api/chupke/play")
+def play_setup():
+    return dict(live=live(), languages=play.shown())
+
+
+@router.post("/api/chupke/play")
+async def play_turn(body: Send):
+    if body.lang not in levels.LINES or body.level not in play.CHOICES or body.choice >= len(play.CHOICES[body.level]):
+        raise HTTPException(422, "That choice is not part of this scene.")
+    if (body.level == "code") != bool(body.code):
+        raise HTTPException(422, "The code is missing.")
+    text, pace = play.script(body.lang, body.level, body.choice, body.code)
+    return await turn(Turn(mode="sarvam", level=body.level, script=text, voice=play.voice(body.lang), lang=body.lang, pace=pace, code=body.code, attempt=body.attempt))
+
+
 @router.post("/api/chupke/turn")
 async def turn(body: Turn):
     need(body.mode)
-    if body.voice not in engine.CAST[body.mode][body.lang]:
+    if body.voice not in engine.CAST[body.mode].get(body.lang, {}):
         raise HTTPException(422, "That voice does not speak this language here.")
     if body.level == "code" and not body.code:
         raise HTTPException(422, "The code is missing.")
@@ -219,7 +249,7 @@ def get_pack(mode: Mode = "sarvam"):
 
 @router.get("/api/chupke/fixed")
 def fixed_price(mode: Mode, takes: int = 2, langs: str = "hindi,english"):
-    names = [x for x in langs.split(",") if x in engine.NORMAL]
+    names = [x for x in langs.split(",") if x in engine.TESTED]
     if not names or not 1 <= takes <= 10:
         raise HTTPException(422, "Pick a language and 1 to 10 takes")
     clips = sum(len(engine.CAST[mode][x]) for x in names) * len(engine.FIXED) * takes

@@ -1,33 +1,31 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Why this game exists</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/story/story.css">
+<link rel="stylesheet" href="/static/play/play.css">
 </head>
 <body class="read">
-<header><a href="/">Home</a><a class="go" href="/story">Play</a></header>
+<header><a href="/">Home</a><a class="go" href="/chupke">Play</a></header>
 <main>
-<h1>If the voice gets it wrong, the king hears the wrong case.</h1>
-<p>Raghu cannot read the paper that took his field. All he has is what he can say out loud. Many people use voice apps for the same reason, and they need the voice to carry their words, in their language, the way they meant them.</p>
-<h2>Why sayings?</h2>
-<p>A saying never means what its words say. Marathi speakers say <q lang="mr">नाचता येईना, अंगण वाकडे</q>: “can't dance, so the courtyard is crooked.” It is about someone who blames everything except themselves.</p>
-<p>That makes sayings hard to speak well. They hold old words nobody uses elsewhere, they have a rhythm, and said flatly they lose their point. The same idea exists all over India, so we can compare languages fairly:</p>
-<ul id="same"></ul>
-<h2>What your choices do</h2>
+<h1>If Mithu does not really whisper, the guard wakes up.</h1>
+<p>Mithu the parrot speaks with Bulbul, Sarvam's AI voice. Bulbul can be told to whisper, shout, laugh, cry, sigh or cough. In a phone call or an audiobook, nobody notices at once when it does not. Here you do, because you get caught.</p>
+<h2>What one tap does</h2>
 <ol>
-  <li><b>You choose</b> a saying and how to say it. Bulbul speaks it.</li>
-  <li><b>Saaras listens</b> and writes down what it heard. We compare the letters.</li>
-  <li><b>You say</b> if the words and the feeling were right. Only a person can judge that.</li>
-  <li><b>The answer is saved</b> next to the same line from our automatic test, so Sarvam can see which languages and sayings break.</li>
+  <li><b>You choose how Mithu says the line.</b> The words stay the same, so only the way of speaking is tested.</li>
+  <li><b>Two judges listen to the clip.</b> Did he whisper when you asked? Did the cough come where it was written? Did the words survive?</li>
+  <li><b>Your mistake and the voice's mistake are kept apart.</b> A wrong choice gets you caught, and never counts against the voice.</li>
+  <li><b>A slip is tried again.</b> The same line is sent five more times, to rule out bad luck. Then one thing is changed at a time, to see what fixes it.</li>
 </ol>
-<p>A wrong choice in the story is still a useful test. When the voice fails, the king says so, and it never counts against you.</p>
-<p class="end"><a class="go" href="/story">Play</a><a href="/story/findings">See what we found</a></p>
+<h2>Eight scenes, eight questions</h2>
+<ul id="ask"></ul>
+<p>Every scene exists in 11 languages with the same meaning, so languages can be compared.</p>
+<p class="end"><a class="go" href="/chupke">Play</a><a href="/chupke/findings">See what we found</a></p>
 </main>
 <script type="module">
-const s = await (await fetch('/api/story')).json();
-document.querySelector('#same').replaceChildren(...Object.entries(s.languages).map(([k, x]) => { const li = document.createElement('li'), b = document.createElement('b'), i = document.createElement('span'); b.textContent = x.sayings.excuse.text; i.textContent = x.name + ': ' + x.sayings.excuse.literal; li.append(b, i); return li; }));
+const s = await (await fetch('/api/chupke')).json();
+document.querySelector('#ask').replaceChildren(...s.levels.map((x) => { const li = document.createElement('li'), b = document.createElement('b'), i = document.createElement('span'); b.textContent = x.title; i.textContent = x.tests; li.append(b, i); return li; }));
 </script>
 </body>
 </html>

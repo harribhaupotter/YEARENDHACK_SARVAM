@@ -9,7 +9,7 @@ Started. The app already calls live Sarvam APIs:
 - **Text to speech:** `POST /text-to-speech` and `/text-to-speech/stream`, in `runner/clients.py` and `lab/net.py`.
 - **Speech to text:** `POST /speech-to-text`, in `evaluator/asr.py`, to check what was really said.
 
-Working today: two games (Faryaad and Chupke), 13 stress tests, live voice tests, and a blind arena.
+Working today: Chupke, a stealth game in 11 languages, 12 stress tests, live voice tests, and a blind arena.
 
 ## Run it
 
@@ -19,11 +19,14 @@ source .venv/bin/activate
 python -m runner run --dry-run                                  # plan and cost, sends nothing
 python -m runner run --takes 3 --all-speakers --transport stream # mock run
 python -m runner evaluate RUN_ID                                # re-score, no new TTS requests
-./run.sh                                                        # the site: http://127.0.0.1:8001
+./run.sh                                                        # the site: http://127.0.0.1:8001 (sets itself up the first time)
 python -m pytest -q
 ```
 
 Live: `python -m runner run --live --max-credits 5 --prompt fin-otp-enhi`. Put the key in `.env`.
+
+The laugh, cough and second whisper judge needs `onnxruntime`, which has no build for Python 3.15 yet. `./run.sh` then uses its own
+`.venv-game`. Without it, those sounds are always "could not tell".
 
 Filters: `--category financial_entities`, `--prompt fin-otp-enhi`. Control run: `--model NAME`, with its rate in `.env`.
 
@@ -33,15 +36,18 @@ A thief and their partner Meera are inside a haveli at night. The thief must sta
 the messages. Mithu speaks with a Sarvam voice, and the guards react to **how he really said it**. Open
 http://127.0.0.1:8001/chupke. The insights are at `/chupke/findings`.
 
-**How to play.** The game explains itself on the first visit, and again under **How to play**.
+**How to play.** Pick a language. The story, goals, choices and results are all in it. Each scene shows three ways Mithu can say
+the line: tap one and watch the guards. The words are the same in all three, so only the way of speaking is tested. If you chose
+wrong, you are caught and choose again. If Mithu slipped, send him again for free or go on.
 
-1. Read the goal. Each scene has one goal and one rule.
-2. Choose Whisper, Full voice or Shout for each sentence. Some scenes also need a laugh, cough, cry or sigh in the right place.
-   Or say the line into the microphone, and the choices are set to match you. This needs a Sarvam key. The first time, you also
-   read one text in your normal voice. Recordings are not saved.
-3. Send Mithu and watch the guards. The result says whether it was your choice or the voice, and what the line taught us.
+**The words** are in `chupke/lines.yaml`, and the three choices of each scene in `chupke/play.py`. Hindi and English lines are the
+original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
+Hindi voices, because Pro has none of their own.
 
-Mithu gets the voice that has been played least, so the findings cover all of them. Settings has the voice, language and speed.
+**Free play** (`/chupke/free`) has the same scenes with your own words, a choice for every sentence, the microphone, and the voice,
+speed and language settings. The microphone needs a Sarvam key and does not save recordings.
+
+Mithu gets the voice that has been played least, so the findings cover all of them.
 
 | Scene | What you must do | What it tests |
 |---|---|---|
@@ -110,28 +116,11 @@ fixed test), `chupke/studies.py` (questions), `chupke/pack.py`, `chupke/demo.py`
 | Page | What it is |
 |---|---|
 | `/` | Home: play, why the game exists, or the testing room |
-| `/story` | Faryaad, the choice-based story game, in 11 languages |
-| `/chupke` | Chupke, the stealth game, in Hindi and English |
-| `/tests` | Testing room: links to every tool below |
+| `/chupke` | The game, in 11 languages |
+| `/chupke/free` | Free play: your own words, the microphone and every setting, in Hindi and English |
+| `/chupke/findings` | What the game found |
+| `/tests` | Testing room: links to every tool |
 | `/voice-tests`, `/lab`, `/arena` | Live voice tests, stress tests, blind arena |
-| `/story/findings`, `/chupke/findings` | What each game found |
-
-## Faryaad, the story game
-
-A farmer pleads with a king against a moneylender. In each of five scenes the player picks a saying and a mood, Bulbul
-speaks it, and the king reacts. Nothing is typed. Every choice, right or wrong, is saved as a test.
-
-- **Sayings:** `cases/sayings.yaml` has the same five meanings in 11 languages, plus one everyday sentence in each as a control.
-  Have a native speaker read a language's lines before reporting its results.
-- **Checks:** Saaras writes down what it heard and `story/sayings.py` compares letters, not words. More than 10% different
-  means "check it", more than 45% means the king could not understand. The player then answers two questions: were the
-  words right, and did it sound as asked?
-- **Harness:** the Sayings test (`/lab/sayings`) sends the same lines many times. Both feed the table at `/story/findings`.
-- **Limits:** Saaras may correct a famous saying the voice got wrong, so a clean result is not proof. Gujarati, Odia
-  and Malayalam borrow a Hindi voice, because Pro has none of their own.
-- **Credits:** shares `CHUPKE_MAX_CREDITS` with Chupke. One choice costs about 0.05 credits.
-
-Code: `story/scenes.py` (the story), `story/engine.py` (turns and report), `app/story.py` (pages and API), `app/static/story/`.
 
 ## Live testing in the dashboard
 
@@ -146,10 +135,10 @@ cases added in the dashboard are stored in the local database. Recordings stay i
 Sarvam for transcription. The microphone needs `127.0.0.1`, `localhost` or https. Non-WAV formats need `ffmpeg`.
 There is no login: do not expose the server, because anyone who reaches it can spend your credits.
 
-## The 13 tests and the arena
+## The 12 tests and the arena
 
 Open http://127.0.0.1:8001/lab. Each test has its own page: pick or write an input, set how hard to push, and run it.
-**Run all 13** uses the starter inputs. Runs wait in a queue, so one test cannot spoil another's timings.
+**Run all 12** uses the starter inputs. Runs wait in a queue, so one test cannot spoil another's timings.
 
 - Starter inputs are in `cases/lab_inputs.yaml`, and the novels are in `cases/literature.yaml` with their Wikisource sources.
   Inputs saved on a page stay in the local database.

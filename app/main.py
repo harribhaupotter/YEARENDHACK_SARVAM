@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config
-from app import chupke, export, lab, live, story
+from app import chupke, export, lab, live, pages
 from chupke.engine import studio
 from db import store
 from lab import engine
@@ -30,7 +30,7 @@ app = FastAPI(title="TTS-Fuzz", lifespan=lifespan)
 app.include_router(live.router)
 app.include_router(lab.router)
 app.include_router(chupke.router)
-app.include_router(story.router)
+app.include_router(pages.router)
 app.mount("/static", StaticFiles(directory=config.ROOT / "app" / "static"), name="static")
 
 

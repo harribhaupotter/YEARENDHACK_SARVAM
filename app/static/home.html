@@ -2,24 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Faryaad</title>
+<title>Chupke</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/story/story.css">
+<link rel="stylesheet" href="/static/play/play.css">
 <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.min.js","three/addons/":"/static/vendor/three/addons/"}}</script>
 </head>
 <body class="title">
 <canvas id="world" aria-hidden="true"></canvas>
 <main class="menu">
-  <div class="name"><h1>Faryaad</h1><p>A farmer has lost his field. He has no papers and no witness, only a voice. The voice belongs to Bulbul, and you choose what it says to the king.</p></div>
+  <div class="name"><h1>Chupke</h1><p id="story">It is night. You and Meera have come to a haveli to find its treasure. If you speak, the guards will wake up. So Mithu, your parrot, will speak for you.</p></div>
   <nav aria-label="Main menu">
-    <a class="go" href="/story">Play</a>
+    <a class="go" href="/chupke" id="play">Play</a>
     <a href="/goal">Why this game exists</a>
     <a href="/tests">Testing room</a>
-    <a class="other" href="/chupke">Or play Chupke, a game about whispering past guards</a>
   </nav>
 </main>
 <script type="module">
-import('/static/chupke/world.js').then(({ World }) => new World(document.querySelector('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }).setLevel('darbar')).catch(console.error);
+import('/static/chupke/world.js').then(({ World }) => new World(document.querySelector('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }).setLevel('sleeping')).catch(console.error);
+const lang = localStorage.getItem('chupke-tongue'); // someone who has played before reads it in their language
+if (lang && lang !== 'english') { const x = (await (await fetch('/api/chupke/play')).json()).languages[lang]; if (x) for (const [id, text] of [['#story', x.ui.story], ['#play', x.ui.play]]) { const e = document.querySelector(id); e.textContent = text; e.lang = x.code; } }
 </script>
 </body>
 </html>

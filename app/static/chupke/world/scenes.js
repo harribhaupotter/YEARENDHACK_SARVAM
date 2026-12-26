@@ -160,17 +160,3 @@ export const MOODS = {
   party: { ...night, hemi: ['#ffb98c', '#5a2a40', 0.95], fill: ['#ffd2b0', 1.35], moon: ['#9db4ff', 2], lamp: 4.8, flame: '#ff9c4a', exposure: 1.1, dust: ['#ffd98a', '#ff9f5a'] },
   ghost: { ...night, hemi: ['#3f6fd0', '#16264e', 0.8], fill: ['#6f98f0', 0.55], moon: ['#8db6ff', 5.5], lamp: 1.5, alarm: 7, exposure: 0.95, fog: '#0c1838', dust: ['#8fc0ff', '#bfe0ff'] },
 };
-
-/** The court: the same host and guard as the party, but nobody leaves until the king has spoken. The page sets
- *  world.speaker to 'farmer', 'lender' or null while someone's words are on screen. */
-STAGES.darbar = {
-  ...STAGES.party,
-  act(w) {
-    const T = w.thief, P = w.partner, king = w.noble.c.group.position;
-    if (w.calmPose) T.pose = speaks(w) || w.speaker === 'farmer' ? 'chat' : 'stand';
-    T.heading = face(T.group.position, king) - 0.55;
-    P.pose = w.speaker === 'lender' ? 'chat' : w.since('exposed') < 4 ? 'startled' : 'stand'; P.heading = w.L.partner[2];
-    this.host(w);
-  },
-  cues: ['amused', 'suspicious', 'exposed'],
-};

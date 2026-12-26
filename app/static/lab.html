@@ -162,7 +162,7 @@ function result(t,r,reload){
   return el("div",{},...parts);
 }
 
-const CHART={letters_pct:["Letters wrong","%",0],duration_s:["Length","s",1],total_ms:["Total time","ms",0],silence_s:["Silence heard","s",2],pitch_hz:["Pitch","Hz",0]};
+const CHART={duration_s:["Length","s",1],total_ms:["Total time","ms",0],silence_s:["Silence heard","s",2],pitch_hz:["Pitch","Hz",0]};
 function chart(t,s){
   const [label,unit,dec]=CHART[t.chart],box=el("div",{className:"chart"}),tip=el("div",{className:"tip",hidden:true});
   const names=s.rows.map(r=>r.name),pts=s.clips.filter(c=>c[t.chart]!=null);
