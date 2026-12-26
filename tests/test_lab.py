@@ -78,7 +78,7 @@ def go(api, test, text="आज मौसम अच्छा है", **kw):
 
 def test_every_test_runs_with_its_starter_input(api):
     ids = api.post("/api/lab/run-all").json()["ids"]
-    assert len(ids) == 12
+    assert len(ids) == 13
     for _ in range(1500):
         if not api.get("/api/lab").json()["active"]:
             break
@@ -217,7 +217,7 @@ def test_inputs_and_pages(api):
     assert x in api.get("/api/lab/tests/repeat").json()["inputs"]
     api.delete("/api/lab/inputs/" + x["id"])
     assert x not in api.get("/api/lab/tests/repeat").json()["inputs"]
-    for page in ("/lab", "/lab/tail", "/arena", "/static/app.css", "/"):
+    for page in ("/lab", "/lab/tail", "/arena", "/static/app.css", "/", "/goal", "/tests", "/story", "/story/findings", "/voice-tests"):
         assert api.get(page).status_code == 200
     assert api.post("/api/lab/tests/nope/run", json=new).status_code == 404
 

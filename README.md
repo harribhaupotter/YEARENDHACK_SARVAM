@@ -9,7 +9,7 @@ Started. The app already calls live Sarvam APIs:
 - **Text to speech:** `POST /text-to-speech` and `/text-to-speech/stream`, in `runner/clients.py` and `lab/net.py`.
 - **Speech to text:** `POST /speech-to-text`, in `evaluator/asr.py`, to check what was really said.
 
-Working today: 12 stress tests with their own pages, and a blind arena where people pick the better voice.
+Working today: two games (Faryaad and Chupke), 13 stress tests, live voice tests, and a blind arena.
 
 ## Run it
 
@@ -74,7 +74,37 @@ game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
 Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/engine.py` (turns, retests,
 fixed test), `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
 
+## Pages
+
+| Page | What it is |
+|---|---|
+| `/` | Home: play, why the game exists, or the testing room |
+| `/story` | Faryaad, the choice-based story game, in 11 languages |
+| `/chupke` | Chupke, the stealth game, in Hindi and English |
+| `/tests` | Testing room: links to every tool below |
+| `/voice-tests`, `/lab`, `/arena` | Live voice tests, stress tests, blind arena |
+| `/story/findings`, `/chupke/findings` | What each game found |
+
+## Faryaad, the story game
+
+A farmer pleads with a king against a moneylender. In each of five scenes the player picks a saying and a mood, Bulbul
+speaks it, and the king reacts. Nothing is typed. Every choice, right or wrong, is saved as a test.
+
+- **Sayings:** `cases/sayings.yaml` has the same five meanings in 11 languages, plus one everyday sentence in each as a control.
+  Have a native speaker read a language's lines before reporting its results.
+- **Checks:** Saaras writes down what it heard and `story/sayings.py` compares letters, not words. More than 10% different
+  means "check it", more than 45% means the king could not understand. The player then answers two questions: were the
+  words right, and did it sound as asked?
+- **Harness:** the Sayings test (`/lab/sayings`) sends the same lines many times. Both feed the table at `/story/findings`.
+- **Limits:** Saaras may correct a famous saying the voice got wrong, so a clean result is not proof. Gujarati, Odia
+  and Malayalam borrow a Hindi voice, because Pro has none of their own.
+- **Credits:** shares `CHUPKE_MAX_CREDITS` with Chupke. One choice costs about 0.05 credits.
+
+Code: `story/scenes.py` (the story), `story/engine.py` (turns and report), `app/story.py` (pages and API), `app/static/story/`.
+
 ## Live testing in the dashboard
+
+At `/voice-tests`:
 
 1. Record a line, or open a test case and choose **Test this case**.
 2. Saaras writes down what you said. Fix the text and add tags, then **Send to the model**.
@@ -85,10 +115,10 @@ cases added in the dashboard are stored in the local database. Recordings stay i
 Sarvam for transcription. The microphone needs `127.0.0.1`, `localhost` or https. Non-WAV formats need `ffmpeg`.
 There is no login: do not expose the server, because anyone who reaches it can spend your credits.
 
-## The 12 tests and the arena
+## The 13 tests and the arena
 
 Open http://127.0.0.1:8001/lab. Each test has its own page: pick or write an input, set how hard to push, and run it.
-**Run all 12** uses the starter inputs. Runs wait in a queue, so one test cannot spoil another's timings.
+**Run all 13** uses the starter inputs. Runs wait in a queue, so one test cannot spoil another's timings.
 
 - Starter inputs are in `cases/lab_inputs.yaml`, and the novels are in `cases/literature.yaml` with their Wikisource sources.
   Inputs saved on a page stay in the local database.

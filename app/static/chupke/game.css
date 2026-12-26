@@ -6,7 +6,7 @@ body{color:var(--ink);font:16px/1.45 system-ui,"Noto Sans","Noto Sans Devanagari
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{position:fixed;inset:0 0 auto;height:60px;display:flex;align-items:center;gap:20px;padding:0 20px;background:linear-gradient(#0b1130e6,#0b113000)}
 h1{font:600 1.35rem/1 Georgia,"Times New Roman",serif;margin:0;color:var(--lamp)}
-header a{color:var(--ink);margin-left:auto;white-space:nowrap}
+header a{color:var(--ink);margin-left:auto;white-space:nowrap}header a.home{margin:0}
 #scenes{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
 #scenes button{padding:7px 9px;font-size:.9rem;border-color:transparent;background:none;white-space:nowrap;color:var(--mute)}
 #scenes button[aria-current=true]{background:#1b2657;color:var(--ink);border-color:var(--line)}
@@ -45,7 +45,7 @@ textarea{width:100%;resize:none;font-size:1.15rem;line-height:1.5;background:#0b
 #loading{position:fixed;inset:34vh 0 auto;text-align:center;color:var(--mute);font-size:1.1rem}
 #fail{position:fixed;inset:80px 20px auto;background:var(--panel);padding:16px;border-radius:12px}
 @media(max-width:820px){
- header{gap:10px;padding:0 12px}#scenes{order:3}header a{margin:0 0 0 auto;order:2}#scenes{position:fixed;top:52px;left:8px;right:8px}
+ header{gap:10px;padding:0 12px}#scenes{order:3}header a{margin:0 0 0 auto;order:2}header a.home{margin:0;order:0}#scenes{position:fixed;top:52px;left:8px;right:8px}
  main{padding:0 8px 8px}main>*{padding:12px}.row{gap:8px}.row label{font-size:.82rem}.row label select{max-width:128px;padding:6px}
  #say{flex:1;margin:0}#meter{width:150px;top:96px;right:8px;padding:8px}#brief p{font-size:.92rem}
  #result{grid-template-columns:1fr;gap:14px;max-height:62vh}.cards{grid-template-columns:1fr;gap:14px}textarea{font-size:1.05rem}

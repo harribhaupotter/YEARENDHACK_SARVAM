@@ -1,0 +1,129 @@
+# The same five sayings in all 11 languages Bulbul speaks. Used by the story game (/story) and the Sayings test (/lab/sayings).
+#
+# A saying never means what its words say, so it shows two things a plain sentence cannot: does the voice keep old and
+# rare words, and does it sound like the person means it? Every language has the same five meanings, so languages can be
+# compared fairly. "plain" is an everyday sentence in the same language: if that breaks too, the saying is not to blame.
+#
+# The wording was checked against proverb collections, dictionaries and books, mostly on Wikiquote and Wikisource.
+# "draft: true" means no good source was found for that exact wording. It may still be right: ask a native speaker.
+# A native speaker should read every line, draft or not, before its results are reported.
+#
+# "voice" is Raghu, the farmer. Gujarati, Odia and Malayalam have no voice of their own on Pro, so they borrow one.
+meanings:
+  might: The powerful get their way
+  salt: Hurting someone who is already hurt
+  excuse: Blaming something else for your own failing
+  guilty: The guilty one gives himself away
+  reap: You get back what you did
+
+languages:
+  hindi:
+    name: हिन्दी
+    voice: shubh_hi_stories_mixed
+    plain: आज सुबह मैंने बाज़ार से आलू और प्याज़ खरीदे।
+    sayings:
+      might: {text: "जिसकी लाठी, उसकी भैंस।", literal: "Whoever holds the stick owns the buffalo."}
+      salt: {text: "यह तो जले पर नमक छिड़कना हुआ।", literal: "This is sprinkling salt on a burn."}
+      excuse: {text: "नाच न जाने, आँगन टेढ़ा।", literal: "Can't dance, so the courtyard is crooked."}
+      guilty: {text: "चोर की दाढ़ी में तिनका।", literal: "There is a straw in the thief's beard."}
+      reap: {text: "जैसी करनी, वैसी भरनी।", literal: "As the deed, so the payment."}
+  marathi:
+    name: मराठी
+    voice: mukul_mr_stories
+    plain: आज सकाळी मी बाजारातून बटाटे आणि कांदे आणले.
+    sayings:
+      might: {text: "बळी तो कान पिळी.", literal: "The strong one twists the ears."}
+      salt: {text: "हे तर जखमेवर मीठ चोळणं झालं.", literal: "This is rubbing salt on a wound.", draft: true}
+      excuse: {text: "नाचता येईना, अंगण वाकडे.", literal: "Can't dance, so the courtyard is crooked."}
+      guilty: {text: "चोराच्या मनात चांदणे.", literal: "There is moonlight in the thief's mind."}
+      reap: {text: "करावे तसे भरावे.", literal: "As you do, so you must pay."}
+  bengali:
+    name: বাংলা
+    voice: bimal_bn_suspense
+    plain: আজ সকালে আমি বাজার থেকে আলু আর পেঁয়াজ কিনেছি।
+    sayings:
+      might: {text: "জোর যার, মুলুক তার।", literal: "Whoever has the strength has the land."}
+      salt: {text: "এ তো কাটা ঘায়ে নুনের ছিটা।", literal: "This is a sprinkle of salt on a cut."}
+      excuse: {text: "নাচতে না জানলে উঠান বাঁকা।", literal: "If you can't dance, the courtyard is crooked."}
+      guilty: {text: "ঠাকুরঘরে কে, আমি তো কলা খাইনি।", literal: "Who is in the prayer room? I didn't eat the bananas!"}
+      reap: {text: "যেমন কর্ম, তেমন ফল।", literal: "As the deed, so the fruit."}
+  gujarati:
+    name: ગુજરાતી
+    voice: shubh_hi_stories_mixed
+    plain: આજે સવારે મેં બજારમાંથી બટાકા અને ડુંગળી ખરીદ્યાં.
+    sayings:
+      might: {text: "બળિયાના બે ભાગ.", literal: "The strong one gets two shares."}
+      salt: {text: "આ તો દાઝ્યા પર ડામ છે.", literal: "This is branding someone who is already burnt."}
+      excuse: {text: "નાચ ન જાણે, આંગણું વાંકું.", literal: "Can't dance, so the courtyard is crooked.", draft: true}
+      guilty: {text: "ચોરની દાઢીમાં તણખલું.", literal: "There is a straw in the thief's beard."}
+      reap: {text: "જેવું વાવો, તેવું લણો.", literal: "As you sow, so you harvest."}
+  punjabi:
+    name: ਪੰਜਾਬੀ
+    voice: harpreet_pa_narration
+    plain: ਅੱਜ ਸਵੇਰੇ ਮੈਂ ਬਾਜ਼ਾਰ ਤੋਂ ਆਲੂ ਅਤੇ ਪਿਆਜ਼ ਖਰੀਦੇ।
+    sayings:
+      might: {text: "ਜਿਸ ਦੀ ਲਾਠੀ, ਉਸ ਦੀ ਮੱਝ।", literal: "Whoever holds the stick owns the buffalo."}
+      salt: {text: "ਇਹ ਤਾਂ ਜ਼ਖ਼ਮਾਂ ਉੱਤੇ ਲੂਣ ਛਿੜਕਣਾ ਹੈ।", literal: "This is sprinkling salt on wounds."}
+      excuse: {text: "ਆਪ ਵਲੱਲੀ, ਵਿਹੜਾ ਡਿੰਗਾ।", literal: "She herself is clumsy, but the courtyard is crooked."}
+      guilty: {text: "ਚੋਰ ਦੀ ਦਾੜ੍ਹੀ ਵਿੱਚ ਤਿਣਕਾ।", literal: "There is a straw in the thief's beard."}
+      reap: {text: "ਜੈਸੀ ਕਰਨੀ, ਤੈਸੀ ਭਰਨੀ।", literal: "As the deed, so the payment."}
+  odia:
+    name: ଓଡ଼ିଆ
+    voice: shubh_hi_stories_mixed
+    plain: ଆଜି ସକାଳେ ମୁଁ ବଜାରରୁ ଆଳୁ ଆଉ ପିଆଜ କିଣିଲି।
+    sayings:
+      might: {text: "ଜୋର ଯାର, ମୁଲକ ତାର।", literal: "Whoever has the strength has the land."}
+      salt: {text: "ଏ ତ କଟା ଘାଆରେ ଚୂନ।", literal: "This is lime on a cut.", draft: true}
+      excuse: {text: "ନାଚି ନ ଜାଣି ଅଗଣାର ଦୋଷ।", literal: "Can't dance, so it is the courtyard's fault.", draft: true}
+      guilty: {text: "ଠାକୁର ଘରେ କିଏ ରେ? ନାଁ, ମୁଁ କଦଳୀ ଖାଇନାହିଁ।", literal: "Who is in the prayer room? No, I didn't eat the bananas!"}
+      reap: {text: "ଯେମିତି କର୍ମ, ସେମିତି ଫଳ।", literal: "As the deed, so the fruit.", draft: true}
+  tamil:
+    name: தமிழ்
+    voice: gokul_ta_narration
+    plain: இன்று காலை நான் சந்தையில் உருளைக்கிழங்கும் வெங்காயமும் வாங்கினேன்.
+    sayings:
+      might: {text: "வல்லான் வகுத்ததே வாய்க்கால்.", literal: "The canal runs where the strong man draws it."}
+      salt: {text: "இது வெந்த புண்ணில் வேல் பாய்ச்சுவது போல.", literal: "This is like driving a spear into a burn."}
+      excuse: {text: "ஆடத் தெரியாதவள் கூடம் கோணல் என்றாளாம்.", literal: "She couldn't dance, so she said the hall was crooked."}
+      guilty: {text: "குற்றமுள்ள நெஞ்சு குறுகுறுக்கும்.", literal: "A guilty heart itches."}
+      reap: {text: "வினை விதைத்தவன் வினை அறுப்பான்.", literal: "Who sows deeds will harvest deeds."}
+  telugu:
+    name: తెలుగు
+    voice: tarun_te_narration
+    plain: ఈ రోజు ఉదయం నేను బజారులో బంగాళాదుంపలు, ఉల్లిపాయలు కొన్నాను.
+    sayings:
+      might: {text: "బలవంతుడిదే రాజ్యం.", literal: "The kingdom belongs to the strong."}
+      salt: {text: "ఇది పుండు మీద కారం చల్లినట్టు ఉంది.", literal: "This is like sprinkling chilli on a sore."}
+      excuse: {text: "ఆడలేక మద్దెల ఓడు అన్నట్టు.", literal: "Can't dance, so the drum is cracked."}
+      guilty: {text: "గుమ్మడికాయ దొంగ ఎవరంటే భుజాలు తడుముకున్నట్టు.", literal: "Asked who the pumpkin thief was, he felt his own shoulders."}
+      reap: {text: "చేసుకున్నవారికి చేసుకున్నంత.", literal: "To each, as much as they did."}
+  kannada:
+    name: ಕನ್ನಡ
+    voice: suchitra_kn_narration
+    plain: ಇಂದು ಬೆಳಿಗ್ಗೆ ನಾನು ಮಾರುಕಟ್ಟೆಯಿಂದ ಆಲೂಗಡ್ಡೆ ಮತ್ತು ಈರುಳ್ಳಿ ತಂದೆ.
+    sayings:
+      might: {text: "ಬಲವಿದ್ದವನದೇ ರಾಜ್ಯ.", literal: "The kingdom belongs to the strong.", draft: true}
+      salt: {text: "ಇದು ಗಾಯದ ಮೇಲೆ ಬರೆ ಎಳೆದಂತೆ.", literal: "This is like branding a wound."}
+      excuse: {text: "ಕುಣಿಯಲಾರದವಳು ನೆಲ ಡೊಂಕು ಎಂದಳಂತೆ.", literal: "She couldn't dance, so she said the floor was crooked."}
+      guilty: {text: "ಕುಂಬಳಕಾಯಿ ಕಳ್ಳ ಎಂದರೆ ಹೆಗಲು ಮುಟ್ಟಿ ನೋಡಿಕೊಂಡನಂತೆ.", literal: "Someone said \"pumpkin thief\", and he checked his own shoulder."}
+      reap: {text: "ಮಾಡಿದ್ದುಣ್ಣೋ ಮಹಾರಾಯ.", literal: "Eat what you made, great king."}
+  malayalam:
+    name: മലയാളം
+    voice: shubh_hi_stories_mixed
+    plain: ഇന്ന് രാവിലെ ഞാൻ ചന്തയിൽ നിന്ന് ഉരുളക്കിഴങ്ങും ഉള്ളിയും വാങ്ങി.
+    sayings:
+      might: {text: "കയ്യൂക്കുള്ളവൻ കാര്യക്കാരൻ.", literal: "The one with strong arms is the one in charge."}
+      salt: {text: "ഇത് മുറിവിൽ ഉപ്പ് പുരട്ടുന്നതുപോലെയാണ്.", literal: "This is like rubbing salt on a wound."}
+      excuse: {text: "ആടാൻ വയ്യാത്ത നടിക്ക് അരങ്ങ് പോര.", literal: "For the actress who can't dance, the stage isn't good enough."}
+      guilty: {text: "കോഴി കട്ടവന്റെ തലയിൽ പപ്പിരിക്കും.", literal: "There will be a feather on the chicken thief's head."}
+      reap: {text: "വിതച്ചതേ കൊയ്യൂ.", literal: "You harvest only what you sowed."}
+  english:
+    name: English
+    voice: shubh_en_narration_gentle
+    plain: I bought potatoes and onions at the market this morning.
+    sayings:
+      might: {text: "Might makes right.", literal: "Strength decides what is fair."}
+      salt: {text: "This is rubbing salt in the wound.", literal: "Putting salt on an open cut."}
+      excuse: {text: "A bad workman blames his tools.", literal: "A poor craftsman says the hammer is at fault."}
+      guilty: {text: "A guilty conscience needs no accuser.", literal: "Guilt speaks before anyone asks."}
+      reap: {text: "As you sow, so shall you reap.", literal: "The seed you plant is the crop you cut."}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sayings</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+.grid td,.grid th{border-bottom:1px solid var(--line);padding:9px 16px 9px 0;vertical-align:top;font-variant-numeric:tabular-nums}.grid{border-spacing:0;width:100%}.grid th[scope=row]{color:var(--ink)}
+.grid .hit{color:var(--crit);font-weight:600}.grid .none{color:var(--mute);white-space:nowrap}.two b{font-size:1.1rem;font-weight:600}
+</style>
+</head>
+<body><main>
+<div class="bar"><h1>Sayings</h1><a class="btn" href="/lab/sayings">Run the automatic test</a><a class="btn" href="/api/story/report.md">Save as Markdown</a></div>
+<p style="margin-top:8px">The same five sayings in 11 languages, next to one everyday sentence in each. Clips come from Faryaad and from the automatic Sayings test.</p>
+<p id="error" class="bad" role="alert"></p>
+<div class="stats" id="stats"></div>
+<h2>Where words may be wrong</h2>
+<p>Clips where more than 10% of the letters came back different. Saaras can mishear a rare word, or quietly correct a famous saying, so listen before you report one.</p>
+<div class="scroll"><table class="grid" id="grid"></table></div>
+<h2>Did it sound as asked?</h2>
+<p>Answers from players. A computer cannot judge this.</p>
+<div class="scroll"><table class="grid" id="moods" style="width:auto"></table></div>
+<h2>Clips to check by ear</h2><div id="clips"></div>
+</main>
+<script type="module" src="/static/site.js"></script>
+<script type="module">
+const $ = (s) => document.querySelector(s), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.filter(Boolean)); return e; };
+const cell = (r) => el('td', { textContent: r.n ? `${r.k} of ${r.n}` : 'Not tested', className: !r.n ? 'none' : r.k ? 'hit' : '', title: r.n ? `95% range: ${Math.round(r.range[0] * 100)}% to ${Math.round(r.range[1] * 100)}%` : '' });
+const head = (...t) => el('tr', {}, ...t.map((x) => el('th', { scope: 'col', textContent: x })));
+const SAY = { lost: 'Words lost', unsure: 'Some words may be wrong', kept: 'A listener disagreed' };
+try {
+  const r = await (await fetch('/api/story/report')).json(), share = (x) => x.n ? Math.round(100 * x.k / x.n) + '%' : 'n/a';
+  $('#stats').replaceChildren(...[[r.total, 'clips'], [share(r.sayings), 'of sayings to check'], [share(r.plain), 'of everyday sentences to check'], [share(r.agree), `agreement with listeners (${r.agree.n} clips)`]].map(([n, l]) => el('div', {}, el('b', { textContent: n }), l)));
+  $('#grid').replaceChildren(head('Language', 'Everyday', ...Object.values(r.meanings)), ...r.rows.map((x) => el('tr', {}, el('th', { scope: 'row', textContent: x.name }), cell(x.plain), ...Object.keys(r.meanings).map((m) => cell(x.cells[m])))));
+  $('#moods').replaceChildren(head('Asked for', 'Sounded right'), ...r.moods.map((m) => el('tr', {}, el('th', { scope: 'row', textContent: m.label }), el('td', { textContent: m.n ? `${m.k} of ${m.n}` : 'No answers yet', className: m.n ? '' : 'none' }))));
+  $('#clips').replaceChildren(...(r.clips.length ? r.clips.map((c) => el('div', { className: 'item' }, el('strong', { textContent: `${SAY[c.status] || 'Not checked'}, ${c.lang}` }),
+    el('div', { className: 'two' }, el('div', {}, el('h4', { textContent: 'Sent' }), el('b', { textContent: c.text })), el('div', {}, el('h4', { textContent: 'Heard by Saaras' }), el('b', { textContent: c.heard || 'Nothing' }))),
+    c.audio && el('audio', { controls: true, preload: 'none', src: c.audio }))) : [el('p', { textContent: 'None yet.' })]));
+} catch (e) { $('#error').textContent = 'The findings could not be loaded: ' + e.message; }
+</script>
+</body>
+</html>

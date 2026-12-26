@@ -1,4 +1,4 @@
-"""The 12 tests: what each one sends, and how each one is judged."""
+"""The tests: what each one sends, and how each one is judged."""
 import math
 import re
 
@@ -7,6 +7,7 @@ import numpy as np
 import config
 from evaluator import evaluate, text as words
 from runner import cases, suites
+from story import sayings
 
 P = lambda key, label, default, kind="number", **kw: dict(key=key, label=label, default=default, kind=kind, **kw)
 TAKES = lambda n: P("takes", "Takes of each", n, min=1, max=500)
@@ -62,6 +63,10 @@ TESTS = [
          how="Tries each combination. End a line with ! if the API should refuse it.",
          input="text", params=[P("grid", "Settings, one combination per line", "pace=0.5\npace=2.0\npitch=-0.5\npitch=0.5\nloudness=0.1\nloudness=2.5\npace=2.0 pitch=0.5 loudness=2.5\npace=0.5 pitch=-0.5 loudness=2.5\npace=2.1 !\npitch=0.6 !\nloudness=2.6 !", "lines"), TAKES(3), AT_ONCE(3)],
          limits=[P("clip", "Distorted samples, %", 0.1), P("pace", "Pace error, %", 25), WER(25)], chart="duration_s"),
+    dict(id="sayings", name="Sayings", ask="Do sayings survive in every language?",
+         how="Speaks five sayings with the same meanings in all 11 languages, next to an everyday sentence in each. If only the sayings lose letters, sayings are the problem. If both do, the language or the transcriber is.",
+         input="lines", params=[TAKES(3), AT_ONCE(3), STREAM],
+         limits=[P("letters", "Letters wrong, %", 10), P("fail", "Broken sayings, %", 5)], chart="letters_pct"),
     dict(id="drift", name="Model drift", ask="Has the model changed since last time?",
          how="Sends the same lines each time you run it. The first run is the baseline, and later runs are compared with it. Run it once a week.",
          input="lines", params=[TAKES(1), AT_ONCE(3), STREAM],
@@ -167,6 +172,10 @@ def plan(test_id, body, p):
 
     if test_id in ("repeat", "drift"):
         return [stage([job(t, t, l, s) for _ in takes for t, l, s in lines(body)])]
+    if test_id == "sayings":
+        kind = lambda t, l: f"{l.capitalize()}, " + ("everyday" if sayings.index().get(suites.strip_tags(t), ("", ""))[1] == "plain" else "sayings")
+        cast = lambda t, l, s: sayings.voice(l) if suites.strip_tags(t) in sayings.index() else s  # the same voice as in the game
+        return [stage([job(kind(t, l), t, l, cast(t, l, s)) for _ in takes for t, l, s in lines(body)])]
     if test_id == "short":
         return [stage([job(t, t, l, s, expect=200 if words.tokens(suites.strip_tags(t)) else "any") for _ in takes for t, l, s in lines(body)])]
     if test_id == "tail":
@@ -258,6 +267,12 @@ def judge(test_id, job, clip, lim):
             broken.append(f"Runs {clip['duration_s']:.1f} s")
         if clip["wer"] and ref:
             check.append("Heard as: " + clip["heard"][:60])
+        return broken, check
+    if test_id == "sayings":  # judged on letters: in a three-word saying one vowel sign is already 33% of the words
+        clip["letters"] = sayings.letters(job["text"], clip["heard"])
+        clip["letters_pct"] = 100 * clip["letters"]
+        if clip["letters_pct"] > lim["letters"]:
+            broken.append(f"{clip['letters']:.0%} of letters differ. Heard: {clip['heard'][:80]}")
         return broken, check
     if clip["spoken_tags"]:
         broken.append("Read aloud: " + ", ".join(clip["spoken_tags"]))
@@ -500,6 +515,14 @@ def summarise(test_id, lim, params, clips, guesses=(), baseline=None):
         column("Real speed", lambda n, cs: fmt(usual / mid(have(cs, "speech_s")), "×", 2) if usual and have(cs, "speech_s") else "")
         column("Distorted", lambda n, cs: fmt(100 * max(have(cs, "clipped"), default=0), "%", 2) if have(cs, "clipped") else "")
         column("Volume", lambda n, cs: fmt(mid(have(cs, "loud_db")), " dB") if have(cs, "loud_db") else "")
+    elif test_id == "sayings":
+        said, plain = [c for c in clips if not c["group"].endswith("everyday")], [c for c in clips if c["group"].endswith("everyday")]
+        bad = lambda cs: sum(bool(c["broken"]) for c in cs)
+        broke = measure("Broken sayings", pct(bad(said), len(said)), lim["fail"], "%")
+        measure("Broken everyday sentences", pct(bad(plain), len(plain)) if plain else None, None, "%")
+        worst = max(names, key=lambda n: (pct(bad(by[n]), len(by[n])), n.endswith("sayings")))
+        head = f"{bad(said)} of {len(said)} sayings broke, against {bad(plain)} of {len(plain)} everyday sentences." + (f" Worst: {worst}." if bad(clips) else "")
+        column("Letters wrong", lambda n, cs: fmt(100 * float(np.mean(have(cs, "letters"))), "%") if have(cs, "letters") else "")
     elif test_id == "drift":
         broke, old = False, {c["group"]: c for c in baseline or [] if c.get("duration_s")}
         pairs = [(old[c["group"]], c) for c in good if c["group"] in old]

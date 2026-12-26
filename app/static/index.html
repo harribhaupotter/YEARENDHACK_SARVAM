@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TTS-Fuzz</title>
+<title>Voice tests</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body><main>
-<div class="bar"><h1>TTS-Fuzz</h1><a class="btn" href="/lab">12 tests</a><a class="btn" href="/arena">Arena</a><select id="run" aria-label="Run"></select><a class="btn" id="export">Export bug cards</a></div>
+<div class="bar"><h1>Voice tests</h1><select id="run" aria-label="Run"></select><a class="btn" id="export">Export bug cards</a></div>
 <div id="mock" hidden><strong>Simulated data.</strong> The mock client made these beeps and faults. Nothing here describes the real model.</div>
 <section id="live"><h2>Test the New TTS model with your voice</h2>
 <p>Speak a line, check the text, then send it to the real model. <span id="credits"></span></p>
@@ -277,4 +277,5 @@ async function refreshRuns(first){
   }catch(e){$("free").replaceChildren(el("p",{className:"note bad"},"The dashboard could not load: "+e.message+". Restart the server if you just updated it."))}
 })();
 </script>
+<script type="module" src="/static/site.js"></script>
 </body></html>
