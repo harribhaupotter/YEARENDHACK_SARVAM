@@ -1,0 +1,208 @@
+intro: "Tomorrow at sunrise, the zamindar will sell your whole village. You have one night, one friend and one very talkative parrot."
+acts: ["The plan", "The way in", "The party", "The way out"]
+cast: {dadi: "Dadi", cook: "Cook", young: "Young guard", girl: "Little girl", merchant: "Merchant"}
+ui: {run: "Hold to run", stop: "Freeze!", slow: "Meera is still far from the door. Run for as long as Mithu shouts.", seen: "The guards saw her move!", misheard: "The lock does not move. Listen once more.", felt: "How did Mithu really sound?", flat: "No feeling", voices: "Voices"}
+scenes:
+  banyan:
+    place: "Your village, at sunset"
+    talk:
+      - "n: The rain never came, and the harvest failed. When the families could not pay, the zamindar took away the papers for their land."
+      - "dadi/sad: For sixty years I have worked on that field. At sunrise he will sell it to a merchant from the city."
+      - "meera: Then we have until sunrise, Dadi. He is giving a party tonight. Everybody will be watching the music."
+      - "mithu/happy: Parties have chillies! I am coming too."
+      - "meera: You are the plan, Mithu. If one of us speaks, the guards will come running. But nobody worries about a parrot."
+      - "dadi/sad: Do not go, child. It is hopeless."
+    see: "Meera's grandmother is crying."
+    do: "Cheer her up. How should Mithu sound?"
+    line: "Do not cry, Dadi. Tonight we will bring your land home."
+    wrong: ["dadi/sad: Even the parrot is crying. Then it really is hopeless.", "dadi: Why is he shouting at me? What did I do?"]
+    after:
+      - "dadi/happy: Ha! What a brave little bird. Listen, my paper has a blue seal. Bring it home, and you will get the biggest chilli in the village."
+      - "mithu/happy: The biggest? What are we waiting for?"
+  gate:
+    place: "The front gate of the haveli"
+    talk:
+      - "n: By nightfall you and Meera are wearing borrowed shawls. A young guard stands at the front gate. He looks cold and tired."
+      - "young: Stop! Only the singers from Jaipur may come in tonight. The cooks are inside already, and there is nobody else on my list."
+      - "young/fear: And stay away from the old wing. Something cries in there at night."
+      - "young/sad: I would not be here at all, but the zamindar has the paper for my family's land too."
+      - "meera: Mithu, he is waiting for an answer. Say something."
+    see: "The guard only lets in the people on his list."
+    do: "What should Mithu say?"
+    line: "We are the singers from Jaipur. The zamindar is waiting for our song."
+    others: ["We are the new cooks. We have come to make dinner.", "We are guests from Delhi. We have come to eat."]
+    wrong: ["young: The cooks came an hour ago. Who are you really?", "young: There is nobody from Delhi on my list. Who are you really?"]
+    after:
+      - "young/happy: A parrot who sings? Now I have seen everything. Go in, quickly, before the music starts."
+      - "meera: He is afraid of ghosts, and he has lost his land too. We must remember that, Mithu."
+  kitchen:
+    place: "The kitchen"
+    talk:
+      - "n: The kitchen is full of smoke and spices. The old cook has worked here for forty years, and he hears everything."
+      - "cook/angry: A parrot in my kitchen! Out, or you will end up in the curry!"
+      - "mithu/fear: Curry? Me? Meera, I want to go home!"
+      - "meera: Kaka, please. We are from the village. We only want our papers back."
+      - "cook: I have troubles of my own. Why should I risk my work for you?"
+    see: "The cook has a soft heart, but he hides it well."
+    do: "Tell him about the village. How should Mithu sound?"
+    line: "Kaka, the fields are dry. Our children go to sleep hungry."
+    wrong: ["cook/angry: Hungry children, and you say it with a smile? Shame on you!", "cook/angry: Nobody barks at me in my own kitchen!"]
+    after:
+      - "cook/sad: Enough, enough. It is only the onions in my eyes. Girl, you watch the door. Parrot, come here and listen."
+      - "cook: The papers are in the iron chest in the treasury. The key is under the lamp, and the lamp is near the stairs. Do not touch the pot by the well. A snake lives in it."
+      - "cook: The chest also has a lock with four numbers. He writes them high up on the wall, where only a bird can read them."
+      - "mithu/happy: Did somebody say bird?"
+  sleeping:
+    place: "The servants' passage"
+    talk:
+      - "n: Meera goes ahead alone. You follow in the shadows, and Mithu flies between you."
+      - "n: In the passage a guard has fallen asleep on his stool, right beside her. There are two doors. Meera looks back at you. Which one?"
+      - "mithu/whisper: The cook's boy came through the left one. He smelled of chillies."
+    wrong: ["guard: Who said that? Who is there?", "guard/shout: Thieves! Wake up, all of you!"]
+    after:
+      - "n: The guard smiles in his sleep. Meera is through."
+      - "mithu/whisper: I have never been so quiet in my life. It was horrible."
+  corridor:
+    place: "The long gallery"
+    talk:
+      - "n: Behind the door lies a long gallery. Three guards are snoring here, each one louder than the last."
+      - "n: Meera holds up her empty hands. Where is the key? She was watching the door when the cook told you."
+      - "mithu/whisper: I know it! Under the lamp. Or was it in the pot? Help me!"
+    others: ["Walk slowly, Meera. All three guards are asleep. The key is in the pot. The pot is by the well.", "Walk slowly, Meera. All three guards are asleep. The key is behind the mirror. The mirror is near the gate."]
+    wrong: ["n: Meera tiptoes to the pot. Something hisses inside! That is not what the cook said.", "n: Behind the mirror Meera finds dust and a very surprised spider. That is not what the cook said."]
+    after:
+      - "n: Meera lifts the lamp, and there it is: a heavy iron key."
+      - "mithu/whisper: I told you I knew it."
+  distraction:
+    place: "The treasury gate"
+    talk:
+      - "n: One gate is left before the treasury. The guard here has had too much tea, and he is wide awake."
+      - "mithu/whisper: Leave him to me. I can shout like a whole gang of robbers."
+    wrong: ["n: The guard yawns and stays exactly where he is. He did not hear a thing.", "n: The first guard runs off. But now the second one is wide awake."]
+    after:
+      - "guard/angry: Come out, thief! I know you are behind that bush!"
+      - "mithu/whisper: He is arguing with a bush. Go, Meera, go!"
+  code:
+    place: "The treasury"
+    talk:
+      - "n: The iron chest! Meera turns the key, but the four number wheels still hold it shut."
+      - "n: The number is written high on the wall, just as the cook said. A guard is sleeping against the chest, so Mithu can only whisper it."
+      - "mithu/whisper: I will read it. You turn the wheels."
+    see: "This time you are at the lock."
+    do: "Listen to Mithu, then set the four wheels."
+    after:
+      - "n: Click. The lid opens, and there they are: the papers of the whole village!"
+      - "meera: Wait. Dadi's paper has a blue seal. It is not here!"
+  time:
+    place: "The treasury, a moment later"
+    talk:
+      - "n: A letter lies on top of the papers. Tonight, at the party, the zamindar will sell Dadi's field first. The merchant is already here."
+      - "n: Then you hear footsteps. The guard has finished his fight with the bush."
+      - "mithu/fear: He is coming back! We have four seconds!"
+    wrong: ["guard/angry: You there! Stop!", "guard: I heard a voice. Stop right there!"]
+    after:
+      - "guard: Nobody here. Only a smell of chillies. Strange."
+      - "meera: We have every paper except one. I am not going home without Dadi's."
+  signal:
+    place: "The courtyard"
+    talk:
+      - "n: Music floats over the courtyard. Between Meera and the party stands a guard who takes his work very seriously."
+      - "guard: Nobody gets past me. Not even a mouse."
+      - "mithu: A mouse, no. But tell me, brother, do you like the moon?"
+    wrong: ["guard: That is a nasty cough. And who is that behind you?", "n: The guard has already looked down again. Meera had no time to move."]
+    after:
+      - "guard/sad: My wife loves the moon. I should go home more often."
+      - "n: When he looks down again, Meera is gone."
+  child:
+    place: "A small bedroom"
+    talk:
+      - "n: Meera slips into the nearest room to hide the papers under her shawl. But somebody is already in there."
+      - "girl/fear: Who are you? I will call Papa!"
+      - "meera: Please do not. We have a parrot, and he tells stories."
+      - "girl/happy: A story! If it is a good one, I will not call anybody."
+      - "mithu: I know one about a little king. But I always mix it up."
+    see: "The zamindar's little daughter loves stories."
+    do: "Put the story in the right order."
+    line: "Once there was a little king who wanted every field in the world. He stood on his roof and shouted, all of this is mine! So the parrots flew away, and nobody sang to him any more. That night the king fell asleep, all alone."
+    wrong: ["girl: No, no. That is not how a story goes!"]
+    after:
+      - "girl: Poor king. He is just like Papa. Papa is hiding a paper with a blue seal under his big cushion."
+      - "mithu/whisper: Sleep well, little one. You have just saved a field."
+  party:
+    place: "The great party"
+    talk:
+      - "n: The zamindar sits in the middle of his guests. Under his cushion, something blue is showing."
+      - "zamindar/happy: So I said to the farmer, no rain? Then send your bill to the clouds!"
+      - "n: Nobody laughs. The zamindar looks around, and his face grows dark."
+      - "mithu/whisper: When someone laughs, he leans back. When he leans back, Meera can reach the cushion."
+    wrong: ["zamindar/angry: You laugh only now? Are you making fun of me?", "zamindar/angry: Crying at my joke? Guards!"]
+    after:
+      - "zamindar/happy: At last, somebody with good taste! Sit down, parrot, sit down!"
+      - "n: He leans back. A hand reaches out from behind the cushion, and the blue seal is gone."
+  merchant:
+    place: "The dark veranda"
+    talk:
+      - "n: One danger is left. The merchant is waiting on the veranda with a bag of gold. If he goes in now, the zamindar will look under his cushion."
+      - "merchant: Where is this zamindar? I have brought the gold, and I do not like to wait."
+      - "mithu/whisper: I sat next to the zamindar all evening. I can do his voice."
+      - "meera: Then send this man away. It must sound real."
+    see: "In the dark the merchant cannot see who is talking."
+    do: "Be the furious zamindar. How should Mithu sound?"
+    line: "I will not sell this land. Take your gold and get out of my house."
+    wrong: ["merchant/happy: He is in a good mood, he must be joking. I will wait.", "merchant: Poor man, he sounds ill. I had better go in and look for him."]
+    after:
+      - "merchant/angry: What a rude man! I will never set foot in this village again!"
+      - "mithu/happy: That felt wonderful. Can I do it again?"
+  crossing:
+    place: "The courtyard, at midnight"
+    talk:
+      - "zamindar/shout: My chest is empty! Shut all the gates!"
+      - "n: Lamps are lit everywhere. Meera still has to cross the whole courtyard, with all the papers under her shawl."
+      - "mithu: When I shout, they all look at me. Then you run. When I stop shouting, stand as still as a tree."
+    see: "The guards turn round as soon as the shouting stops."
+    do: "Hold the button while Mithu shouts. Let go when he stops."
+    line: "There is the thief, up on the roof! No, wait, that was only a cat. There he is again, behind the well! Strange, now I cannot see anyone. He is in the stable, run, run!"
+    after:
+      - "guard/shout: To the stable! Everybody to the stable!"
+      - "meera: Well done, Mithu. Now only the back gate is left."
+  ghost:
+    place: "The old wing"
+    talk:
+      - "n: The way to the back gate leads through the old wing. And who is on guard here now? The young man from the front gate. His lamp is shaking."
+      - "young/fear: I am not afraid. I am not afraid. There are no ghosts."
+      - "mithu/whisper: Oh, this is going to be fun."
+    wrong: ["young: A ghost that laughs? That is only a bird.", "young: Ghosts do not cough. Who is there?"]
+    after:
+      - "young/fear: Mother! It is real!"
+      - "n: He runs as fast as he can. Then he stops, and slowly turns round."
+      - "young: Wait a moment. I know that voice. That ghost sang at my gate tonight."
+  truth:
+    place: "The back gate"
+    talk:
+      - "young/angry: You are the parrot! One shout from me, and every guard will be here."
+      - "meera: No more tricks, Mithu. Tell him the truth."
+      - "n: Meera holds up the papers. On one of them is a name you have heard tonight."
+    see: "At the front gate the young guard told you something about himself."
+    do: "What should Mithu say?"
+    line: "Brother, the zamindar took your land too. Your paper is here, take it home."
+    others: ["We are only singers. We have lost our way home.", "Take this gold, brother. Then let us go home."]
+    wrong: ["young/angry: Singers with a bundle of papers? Do not lie to me again.", "young/angry: You have no gold. And I am not for sale."]
+    after:
+      - "young/sad: That is my father's name. I thought I would never see this paper again."
+      - "young/happy: The gate is open. Run! No, wait. I am coming with you."
+  sunrise:
+    place: "Your village, at sunrise"
+    talk:
+      - "n: The first light touches the old banyan tree. The whole village is waiting. But behind you the zamindar comes riding with his guards."
+      - "zamindar/angry: Thieves! Those papers are mine!"
+      - "young: They never were. He took them from hungry people. I will say so in front of any judge."
+      - "n: The guards look at each other. The zamindar took their land too. One after another, they put down their sticks."
+      - "dadi: Tell the whole village, Mithu. This is your moment."
+    see: "The whole village is listening."
+    do: "You decide how Mithu says every sentence."
+    line: "Wake up, everyone! Every family has its land again. Tonight nobody will go to sleep hungry."
+    after:
+      - "n: Meera reads out the names one by one. The last paper has a blue seal, and Dadi presses it to her heart."
+      - "dadi/happy: The biggest chilli in the village. I keep my promises."
+      - "n: And the zamindar? Every evening his daughter asks him for the story of the little king. In the end, he gives the fields back, and the parrots return."
+      - "mithu/happy: This was the best night of my life. So, whom do we visit tomorrow?"

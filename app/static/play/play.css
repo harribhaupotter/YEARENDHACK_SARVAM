@@ -20,8 +20,8 @@ button:hover:not(:disabled),nav a:hover{border-color:var(--lamp)}button:active:n
 /* the game */
 header{position:fixed;inset:0 0 auto;z-index:1;min-height:60px;display:flex;align-items:center;gap:20px;padding:0 20px;background:linear-gradient(#0b1130e6,#0b113000)}
 .brand{font:600 1.35rem var(--serif);color:var(--lamp);text-decoration:none}#tongue{margin-left:auto;padding:7px 14px}
-#steps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px}
-#steps button{flex:none;width:32px;height:32px;padding:0;border-radius:50%;font-size:.9rem;color:var(--mute)}#steps .done{background:var(--good);border-color:var(--good);color:#0c2410}#steps [aria-current]{background:var(--lamp);border-color:var(--lamp);color:#241603;font-weight:700}
+#steps{display:flex;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px}
+#steps button{flex:none;width:29px;height:29px;padding:0;border-radius:50%;font-size:.84rem;color:var(--mute)}#steps .done{background:var(--good);border-color:var(--good);color:#0c2410}#steps [aria-current]{background:var(--lamp);border-color:var(--lamp);color:#241603;font-weight:700}
 body:not(.title):not(.read) main{position:fixed;inset:auto 0 0;padding:0 16px 16px;display:flex;justify-content:center;pointer-events:none}
 #panel{pointer-events:auto;width:min(1040px,100%);max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 24px 20px;display:flex;flex-direction:column;gap:14px}
 .line{font-size:1.2rem;max-width:70ch}.see{color:var(--mute)}.do{font-size:1.4rem;font-weight:650;line-height:1.4;text-wrap:balance}.do b{color:var(--lamp);letter-spacing:.12em}
@@ -34,6 +34,14 @@ body:not(.title):not(.read) main{position:fixed;inset:auto 0 0;padding:0 16px 16
 .choices .words{font-size:1.06rem}.words.whisper{font-style:italic;opacity:.85}.words.shout{font-weight:700}
 .said{font-size:1.35rem;line-height:1.55;font-weight:600}.said span{color:var(--mute);transition:color .15s}.said [data-on]{color:var(--c)}.note{color:var(--mute);font-size:.95rem}
 .won{color:var(--good)}.caught{color:#ff9a80}.slipped{color:#7fd0e6}.verdict{font:600 1.6rem/1.3 var(--serif),var(--text)}
+/* people talking, and the scenes that are played in their own way */
+.place{color:var(--mute);font-size:.95rem}.act{font:600 2.6rem/1.15 var(--serif),var(--text);color:var(--lamp)}
+.who{font-weight:650;color:#7fd0e6}.who.mithu{color:var(--good)}.who.dadi,.who.girl{color:#e3a0e0}.who.guard,.who.young,.who.zamindar,.who.merchant{color:#ff9a80}.who.cook{color:var(--lamp)}
+.small{padding:7px 13px;font-size:.92rem;color:var(--mute)}
+.happy{--c:#f7d354}.sad{--c:#8fb4ff}.angry{--c:#ff7a6b}.fear{--c:#c9a6ff}
+.order{display:grid;gap:8px}.order button{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;text-align:left;background:var(--deep)}.order i{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;font-style:normal;font-weight:700}.order [aria-pressed=true] i{background:var(--lamp);border-color:var(--lamp);color:#241603}
+.chip{padding:6px 13px;font-size:.95rem;color:var(--c)}.chip[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#0b1130;font-weight:650}.direct{display:grid;grid-template-columns:1fr auto;gap:8px 24px;align-items:center}.direct .words{font-size:1.12rem}
+.dash{display:grid;gap:14px}.hold{min-height:84px;font-size:1.4rem;font-weight:650;touch-action:none;user-select:none;-webkit-user-select:none}.hold[data-on]{background:var(--good);border-color:var(--good);color:#0c2410}progress{width:100%;height:14px;accent-color:var(--lamp)}
 /* the listening scenes */
 .answers{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.answers button{font-size:1.08rem}
 .pips{display:flex;gap:8px}.pips span{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;color:var(--mute);font-weight:650;font-variant-numeric:tabular-nums}.pips [data-on]{background:#7fd0e6;border-color:#7fd0e6;color:#0b1130}
@@ -56,7 +64,7 @@ body:not(.title):not(.read) main{position:fixed;inset:auto 0 0;padding:0 16px 16
  .menu{grid-template-columns:1fr;gap:22px;padding:70px 20px 24px}.menu h1{font-size:3.4rem}.menu p{font-size:1rem}
  header{gap:10px;padding:0 10px}#steps{gap:4px}#steps button{width:27px;height:27px;font-size:.8rem}.brand{font-size:1.1rem}#tongue{padding:6px 10px;font-size:.92rem}
  body:not(.title):not(.read) main{padding:0 8px 8px}#panel{padding:14px;gap:10px;max-height:68vh}.line{font-size:1.05rem}.do{font-size:1.15rem}.choices{grid-template-columns:1fr;gap:7px}.choices button{padding:10px 13px;gap:3px}.choices .words{font-size:1rem}.said{font-size:1.15rem}.verdict{font-size:1.3rem}
- .tale{font-size:1.12rem}.lines li{grid-template-columns:18px 1fr auto;gap:4px 10px}.lines li div:nth-of-type(2){grid-column:2}.lines button{grid-row:1;grid-column:3}
+ .tale{font-size:1.12rem}.act{font-size:1.9rem}.direct{grid-template-columns:1fr}.direct .row{gap:6px}.chip{padding:5px 10px}.order button{padding:9px 11px}.lines li{grid-template-columns:18px 1fr auto;gap:4px 10px}.lines li div:nth-of-type(2){grid-column:2}.lines button{grid-row:1;grid-column:3}
  #langs{grid-template-columns:repeat(3,1fr)}#langs button{padding:9px 4px;font-size:1rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

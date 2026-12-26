@@ -32,7 +32,47 @@ function caught(w, u) {
   T.pose = u < 0.45 ? 'startled' : 'caught'; T.heading = mix(face(T.group.position, g.c.group.position), 0, 0.35);
 }
 
+/** Everybody on a stage without its own story looks at whoever is talking. */
+function listen(w, c, rest) { const s = w.speaker(); if (s && s !== c) c.heading = mix(rest, face(c.group.position, s.group.position), 0.75); else c.heading = rest; }
+
 export const STAGES = {
+  // People meet and talk. exit: how it ends well. 'door' they go in, 'open' the gate opens, 'flee' the other one leaves, 'stay' everyone is happy.
+  meet: {
+    cues: [], closeup: [2, 2], seconds: { success: 2.6, caught: 1.6, retry: 1.8 },
+    folk(w) { for (const x of w.cast) { x.c.pose = x.spec.pose || 'stand'; listen(w, x.c, x.spec.h); } },
+    act(w) { this.folk(w); for (const [c, h] of [[w.thief, w.L.thief[2]], [w.partner, w.L.partner[2]]]) { c.pose = w.L.hide ? 'crouch' : w.isActing && c === w.thief ? 'chat' : 'stand'; listen(w, c, h); } },
+    guard(w, g) { const { c, spec } = g; c.lift = 0; c.pose = 'guard'; listen(w, c, spec.h + (w.speaker() ? 0 : 0.2 * Math.sin(w.time * 0.6))); g.mood.set(w.ending && w.ending.outcome !== 'success' ? 'ask' : null); },
+    end(w, u, outcome, from) {
+      const T = w.thief, P = w.partner, exit = w.L.exit; this.act(w);
+      if (outcome !== 'success') { T.pose = w.L.hide ? 'crouch' : 'stand'; return; }
+      if (exit === 'door') { w.swing(ease(u / 0.2)); leave(w, P, from[1], [], (u - 0.1) / 0.6); leave(w, T, from[0], [], (u - 0.3) / 0.7); return; }
+      if (exit === 'open') w.swing(ease((u - 0.2) / 0.5));
+      if (exit === 'flee') { const x = w.cast[0], v = clamp((u - 0.12) / 0.88); walk(x.c, [[x.spec.x, x.spec.z], [x.spec.x + 1, 0.7], [9.5, 0.9]], v); x.c.group.visible = v < 0.99; }
+      if (u < 0.95) T.pose = P.pose = exit === 'open' ? 'bow' : 'celebrate';
+      if (exit === 'stay') for (const x of w.cast) if (!x.spec.sour && u < 0.95) x.c.pose = 'celebrate';
+    },
+    eye: (w) => w.L.focus,
+  },
+
+  // Mithu shouts from his ring. While the guards look at him, the two of them run. w.dash: { u: how far, on: running }.
+  crossing: {
+    cues: [], closeup: [2, 2], seconds: { success: 3.4, caught: 2.4, retry: 2 },
+    act(w) {
+      const { u, on } = w.dash, [a, b] = w.L.path;
+      for (const [c, back] of [[w.partner, 0], [w.thief, 0.95]]) { c.group.position.x = mix(a, b, u) - back; c.group.position.z = w.L.partner[1] + (back ? 0.3 : 0); c.heading = on ? RIGHT : RIGHT - 0.5; c.pose = on ? 'stand' : 'crouch'; }
+    },
+    guard(w, g) {
+      const { c } = g, loud = w.line?.state === 'shout'; c.lift = loud ? 0.15 : 0; c.pose = 'guard';
+      c.heading = w.ending?.outcome === 'success' || !w.line ? g.spec.h : face(c.group.position, loud ? w.mithu.pos : w.partner.group.position); g.mood.set(loud ? 'bang' : null);
+      if (w.ending?.outcome === 'success') { g.x0 ??= c.group.position.x; c.heading = -RIGHT; c.group.position.x = mix(g.x0, g.x0 - 9, clamp((w.endAt - 0.05) / 0.7)); c.group.visible = c.staff.visible = w.endAt < 0.7; } else g.x0 = undefined;
+    },
+    end(w, u, outcome, from) {
+      if (outcome === 'success') { w.swing(ease(u / 0.15)); leave(w, w.partner, from[1], [], (u - 0.08) / 0.5); leave(w, w.thief, from[0], [], (u - 0.15) / 0.6); return; }
+      w.thief.pose = w.partner.pose = outcome === 'caught' ? (u < 0.5 ? 'startled' : 'caught') : 'crouch';
+    },
+    eye: (w) => mix(w.L.focus, w.partner.group.position.x, 0.6),
+  },
+
   // A chat under the moon, so that Meera can slip past behind the guard.
   signal: {
     cues: ['look', 'go'], seconds: { success: 5.4, caught: 2.6, retry: 2.2 },
@@ -158,5 +198,9 @@ export const MOODS = {
   night,
   court: { ...night, hemi: ['#7fa0ff', '#3a3050', 1.5], moon: ['#b4ccff', 8], lamp: 6, exposure: 1.18, dust: ['#d4ff8a', '#a9c4ff'] },
   party: { ...night, hemi: ['#ffb98c', '#5a2a40', 0.95], fill: ['#ffd2b0', 1.35], moon: ['#9db4ff', 2], lamp: 4.8, flame: '#ff9c4a', exposure: 1.1, dust: ['#ffd98a', '#ff9f5a'] },
+  sunset: { ...night, hemi: ['#ffb48a', '#6a3a3e', 1.25], fill: ['#ffc49a', 1.5], moon: ['#ff9a58', 3.6], lamp: 3, exposure: 1.05, fog: '#9a5048', dust: ['#ffd98a', '#ffb070'] },
+  dawn: { ...night, hemi: ['#ffe6c4', '#8a6450', 1.5], fill: ['#fff0d8', 1.7], moon: ['#ffd79a', 4.2], lamp: 1.5, exposure: 1.05, fog: '#dcae88', dust: ['#fff0b8', '#ffe0a0'] },
+  fire: { ...night, hemi: ['#d99a78', '#4a2a30', 1.05], fill: ['#ffcfa8', 1.2], moon: ['#9db4ff', 2.4], lamp: 7, flame: '#ff8a3c', dust: ['#ffb870', '#ff9f5a'] },
+  dark: { ...night, hemi: ['#5a7ad8', '#2a2648', 1.0], fill: ['#8aa4f0', 0.85], lamp: 3, exposure: 1.05 },
   ghost: { ...night, hemi: ['#3f6fd0', '#16264e', 0.8], fill: ['#6f98f0', 0.55], moon: ['#8db6ff', 5.5], lamp: 1.5, alarm: 7, exposure: 0.95, fog: '#0c1838', dust: ['#8fc0ff', '#bfe0ff'] },
 };

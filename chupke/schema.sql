@@ -36,3 +36,10 @@ CREATE TABLE IF NOT EXISTS chupke_texts (    -- translations of the scenes, made
 CREATE TABLE IF NOT EXISTS chupke_vectors (  -- one per line that was tested, for the search on the insights page
   text TEXT PRIMARY KEY, vector BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS chupke_felt (     -- what the player heard in the story, saved before the game said anything about it
+  id INTEGER PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  turn_id TEXT NOT NULL REFERENCES chupke_turns(id),
+  kind TEXT NOT NULL,                        -- feel (which feeling) | dial (which four numbers)
+  asked TEXT NOT NULL, heard TEXT NOT NULL
+);

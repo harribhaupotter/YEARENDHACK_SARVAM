@@ -72,6 +72,7 @@ class Studio:
         self.locks, self.bases, self.jobs, self.checking = {}, {}, set(), set()
         self.fixed = dict(running=False, done=0, total=0, error=None)
         self.brain = brain.Brain(self.budget)
+        self.cast = brain.Brain(lambda con: Budget(con, "chupke-voices", "live", config.CHUPKE_VOICE_CREDITS))  # the other people in the story. They cannot use up the credits for Mithu
 
     def _open(self):
         if self.tts is None:
@@ -83,6 +84,7 @@ class Studio:
             j.cancel()
         await asyncio.gather(*self.jobs, return_exceptions=True)
         await self.brain.close()
+        await self.cast.close()
         if self.tts:
             await self.tts.close()
             await self.http.aclose()

@@ -22,7 +22,7 @@ def jobs(takes):
     finally:
         con.close()
     return [(lang, level, list(engine.CAST["sarvam"][lang])[n % len(engine.CAST["sarvam"][lang])])
-            for lang in levels.LINES for level in play.CHOICES for n in range(have.get((lang, level), 0), takes)]
+            for lang in levels.LINES for level in (x["id"] for x in levels.LEVELS) for n in range(have.get((lang, level), 0), takes)]
 
 
 async def run(takes):

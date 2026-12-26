@@ -42,6 +42,15 @@ class Send(BaseModel):
     choice: int = Field(ge=0, le=9)
     code: str | None = Field(None, pattern=r"^[0-9]{4}$")
     attempt: int = Field(1, ge=1, le=99)
+    ways: str | None = Field(None, max_length=60)   # the last scene: a way for every sentence, chosen by the player
+    voice: str | None = Field(None, max_length=100)  # so that Mithu keeps one voice for the whole story
+
+
+class Felt(BaseModel):
+    """What the player heard, before the game said anything about it."""
+    turn: str = Field(max_length=20)
+    kind: Literal["feel", "dial"]
+    heard: str = Field(pattern=r"^([0-9]{4}|happy|sad|angry|none)$")
 
 
 class Night(BaseModel):
@@ -179,8 +188,44 @@ async def play_turn(body: Send):
         raise HTTPException(422, "That choice is not part of this scene.")
     if (body.level == "code") != bool(body.code):
         raise HTTPException(422, "The code is missing.")
-    text, pace = play.script(body.lang, body.level, body.choice, body.code)
-    return await turn(Turn(mode="sarvam", level=body.level, script=text, voice=play.voice(body.lang), lang=body.lang, pace=pace, code=body.code, attempt=body.attempt))
+    if body.ways is not None and not play.fits(body.lang, body.level, body.ways):
+        raise HTTPException(422, "Choose one way of speaking for every sentence.")
+    text, pace = play.script(body.lang, body.level, body.choice, body.code, body.ways)
+    voice = body.voice if body.voice in engine.CAST["sarvam"][body.lang] else play.voice(body.lang)
+    return await fly("sarvam", body.level, text, body.code, voice, body.lang, pace, body.attempt)
+
+
+@router.get("/api/chupke/voice/{lang}")
+def play_voice(lang: str):
+    """Mithu's voice for one whole story."""
+    if lang not in levels.LINES:
+        raise HTTPException(404, "No such language")
+    return dict(voice=play.voice(lang))
+
+
+@router.get("/api/chupke/say/{lang}/{scene}/{part}/{n}")
+async def say(lang: str, scene: str, part: Literal["talk", "wrong", "after"], n: int, mithu: str = ""):
+    """The spoken story. Only its own lines can be asked for, and each is made once and kept."""
+    if lang not in levels.TALE or scene not in play.KIND or not 0 <= n < len(levels.TALE[lang]["scenes"][scene].get(part, [])):
+        raise HTTPException(404, "No such line")
+    voice = mithu if mithu in engine.CAST["sarvam"][lang] else next(iter(engine.CAST["sarvam"][lang]))
+    text, model, speaker, price = play.say(lang, scene, part, n, voice)
+    return FileResponse(await think(lambda b, con: engine.studio.cast.speech(con, text, engine.CODES[lang], model, speaker, price)), media_type="audio/wav")
+
+
+@router.post("/api/chupke/felt")
+def save_felt(body: Felt):
+    con = engine.db()
+    try:
+        row = con.execute("SELECT level, code, payload_json FROM chupke_turns WHERE id=?", [body.turn]).fetchone()
+        kind = play.KIND.get(row["level"]) if row else None
+        if kind != body.kind or (body.kind == "dial") != body.heard.isdigit():
+            raise HTTPException(422, "That answer does not fit this clip.")
+        asked = row["code"] if kind == "dial" else ending.feeling(store.decode(row)["payload"]["text"]) or "none"
+        store.insert(con, "chupke_felt", dict(turn_id=body.turn, kind=kind, asked=asked, heard=body.heard))
+    finally:
+        con.close()
+    return dict(ok=True)
 
 
 @router.post("/api/chupke/ending")
@@ -195,8 +240,13 @@ async def turn(body: Turn):
         raise HTTPException(422, "That voice does not speak this language here.")
     if body.level == "code" and not body.code:
         raise HTTPException(422, "The code is missing.")
+    return await fly(body.mode, body.level, body.script, body.code, body.voice, body.lang, body.pace, body.attempt)
+
+
+async def fly(mode, *line):
+    need(mode)
     try:
-        return await engine.studio.turn(body.mode, body.level, body.script, body.code, body.voice, body.lang, body.pace, body.attempt)
+        return await engine.studio.turn(mode, *line)
     except BudgetExceeded as e:
         raise HTTPException(402, f"The game's credit limit is reached ({e}). Raise CHUPKE_MAX_CREDITS in .env, or use the practice voice.")
     except (engine.Problem, ValueError) as e:

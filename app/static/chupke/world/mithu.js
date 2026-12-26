@@ -69,7 +69,8 @@ export class Mithu {
       const quiet = !w.stage;
       if (end.outcome === 'success') {
         const mate = quiet ? P : T;
-        if (id === 'ghost' && u < 0.14) { sit(); this.rest('hoop', -1.2); b.pose = 'proud'; dark = 1; }
+        if (L.perch) { sit(); this.rest('hoop', L.gaze ?? 0.3); b.pose = 'proud'; }
+        else if (id === 'ghost' && u < 0.14) { sit(); this.rest('hoop', -1.2); b.pose = 'proud'; dark = 1; }
         else { const h = this.shoulder(mate), there = this.rest(quiet ? 'meera' : 'thief', h); b.pose = there && u < (id === 'ghost' ? 0.46 : 0.3) ? 'proud' : 'idle'; if (id === 'party' && u < 0.3) b.pose = 'proud'; }
       } else if (end.outcome === 'caught') {
         if (!this.shed) { this.shed = true; b.shed(6); }
@@ -84,6 +85,7 @@ export class Mithu {
       b.level = VOICE.has(s) ? 0.35 + 0.65 * clamp(line.level ?? 0.5) : 0; b.pose = VOICE.has(s) ? s : 'idle';
       this.sway += (((SWAY[s] || 0) + (s === 'laugh' && !calm ? 0.07 * Math.abs(Math.sin(w.time * 9)) : 0)) - this.sway) * (1 - Math.exp(-dt * 6));
       if (id === 'ghost') { sit(); if (this.key !== 'hoop') this.fresh = true; this.rest('hoop', -1.05); if (b.pose === 'idle') b.pose = 'haunt'; dark = 1; }
+      else if (L.perch) { sit(); this.rest('hoop', L.gaze ?? 0.3); dark = L.perch === 'dark' ? 1 : 0; }
       else if (w.stage) this.company(w);
       else if (line.u > 0.985) { const h = this.shoulder(P); this.rest('meera', h); }
       else {
@@ -94,19 +96,20 @@ export class Mithu {
     } else if (w.isActing) { // face to face on the thief's raised hand
       const h = this.hand(T, 'R'); this.to.x += 0.04; this.rest('hand', h + Math.PI + 0.5); b.pose = 'listen';
     } else if (w.isThinking) {
-      if (id === 'ghost') { sit(); this.rest('hoop', -1.05); dark = 1; } else if (w.stage) this.company(w); else this.rest('thief', this.shoulder(T));
+      if (id === 'ghost') { sit(); this.rest('hoop', -1.05); dark = 1; } else if (L.perch) { sit(); this.rest('hoop', L.gaze ?? 0.3); } else if (w.stage) this.company(w); else this.rest('thief', this.shoulder(T));
       b.pose = 'rehearse';
-    } else { if (w.stage && id !== 'ghost') this.company(w); else this.rest('thief', this.shoulder(T)); b.pose = 'idle'; }
+    } else { if (L.perch) { sit(); this.rest('hoop', L.gaze ?? 0.3); } else if (w.stage && id !== 'ghost') this.company(w); else this.rest('thief', this.shoulder(T)); b.pose = 'idle'; }
     if (b.pose === 'idle' && w.since?.('amused') < 2.5 && !end) b.pose = 'proud';
+    if (w.talking?.who === 'mithu' && (!line || end)) { b.pose = { whisper: 'whisper', shout: 'shout' }[w.talking.feel] || 'normal'; b.level = 0.5 + 0.3 * Math.sin(w.time * 11) * Math.sin(w.time * 4.3); }
     b.dark = dark * 0.86; b.glint = dark;
-    b.root.visible = !(end?.outcome === 'success' && !b.wantAir && !(w.stage ? T : P).group.visible);
+    b.root.visible = !(end?.outcome === 'success' && !b.wantAir && !L.perch && !(w.stage ? T : P).group.visible);
     b.size = w.tight ? 1.4 : 1.2; b.root.scale.setScalar(b.size); // still easy to see on a phone
     b.update(dt, calm); b.mouth(this.beak);
   }
 
   /** In the two scenes with company he sits with the disguised thief. */
   company(w) {
-    this.hand(w.thief, 'R'); const n = (w.noble || w.guards[0]).c.group.position; // held out for all to admire
+    this.hand(w.thief, 'R'); const n = (w.noble || w.guards[0] || w.cast[0]).c.group.position; // held out for all to admire
     this.rest('show', Math.atan2(n.x - this.to.x, n.z - this.to.z) - (w.noble ? 0.35 : 0.55));
   }
   dispose() { this.bird.dispose(); }

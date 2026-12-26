@@ -4,6 +4,8 @@ Only what was asked for is judged, so a wrong choice still tests the voice fairl
 good shout. A clip can count for more than one use. Clips nobody could judge are left out, and retests are not counted,
 because they only exist for lines that had already failed once.
 """
+import re
+
 from chupke import engine, levels, report
 from db import store
 from evaluator import text as T
@@ -11,12 +13,17 @@ from evaluator import text as T
 FITS = 0.8   # at or above this share of good clips, the voice fits. A judgement call: 1 bad clip in 5 is a lot in a product
 FEW = 10     # below this many clips the page says it is an early sign
 SOUNDS = ("laugh", "cough", "cry", "sigh")  # counted one by one: laughs and coughs work far more often than cries and sighs
-USES = ("whisper", "long", "shout", "switch", "numbers", "fast", *SOUNDS, "plain")
+USES = ("whisper", "long", "shout", "switch", "numbers", "fast", *SOUNDS, "feeling", "plain")
 
 
 def every(oks):
     """False if anything went wrong, None if something could not be judged, else True."""
     return False if False in oks else None if None in oks else True
+
+
+def feeling(text):
+    """The first feeling a script asks for, or None."""
+    return (re.search(r"<(happy|sad|angry|fear)>", text) or [None, None])[1]
 
 
 def said_in(turn):
@@ -26,8 +33,8 @@ def said_in(turn):
     return {f["name"]: p["state"] for f in (level or {}).get("facts", []) for p in parts if levels.has(T.words(p["text"]), f["accept"])}
 
 
-def uses(turn):
-    """{use: True, False or None} for one clip."""
+def uses(turn, felt=None):
+    """{use: True, False or None} for one clip. felt: whether the player heard the feeling that was asked for. No machine here can tell."""
     r, pace = turn["result"], turn["payload"]["pace"]
     parts, sounds = r["parts"], r.get("sounds", [])
     if not parts:
@@ -49,7 +56,10 @@ def uses(turn):
         out["fast"] = words
     for k in {s["kind"] for s in sounds}:
         out[k] = every([{"ok": True, "unclear": None}.get(s["status"], False) for s in sounds if s["kind"] == k])
-    if set(asked) == {"normal"} and not sounds and pace == 1:
+    felt_one = feeling(turn["payload"].get("text", ""))
+    if felt_one and felt is not None:
+        out["feeling"] = felt
+    if set(asked) == {"normal"} and not sounds and pace == 1 and not felt_one:
         out["plain"] = every([style("normal"), words])
     return out
 
@@ -66,15 +76,19 @@ def build(ids):
     con = engine.db()
     try:
         rows = [store.decode(r) for r in con.execute("SELECT id, source, level, lang, payload_json, result_json, transcript FROM chupke_turns WHERE mode='sarvam' AND source IN ('game','fixed','sweep')")]
+        heard = {}
+        for r in con.execute("SELECT turn_id, kind, asked, heard FROM chupke_felt ORDER BY id"):
+            heard.setdefault(r["turn_id"], dict(r))  # the first answer is the honest one
     finally:
         con.close()
     by, mine = {r["id"]: r for r in rows}, []
+    seen = {r["id"]: uses(r, heard[r["id"]]["asked"] == heard[r["id"]]["heard"] if r["id"] in heard else None) for r in rows}
     for i in ids:
         if t := by.get(i):
             lost = any(f["heard"] is False for f in t["result"]["facts"])
-            oks = list(uses(t).values())
-            mine.append(dict(id=i, ok=every(oks), slips=slips(t), heard=t["transcript"] if lost else None))
-    seen = {r["id"]: uses(r) for r in rows}
+            oks, h = list(seen[i].values()), heard.get(i)
+            off = [dict(asked=h["asked"], heard=h["heard"])] if h and h["asked"] != h["heard"] else []
+            mine.append(dict(id=i, ok=every(oks), slips=slips(t) + off, heard=t["transcript"] if lost else None))
     fits = []
     for u in USES:
         count = lambda got: report.rate(sum(x is True for x in got), sum(x is not None for x in got))

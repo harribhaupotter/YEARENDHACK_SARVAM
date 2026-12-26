@@ -37,12 +37,28 @@ A thief and their partner Meera are inside a haveli at night. The thief must sta
 the messages. Mithu speaks with a Sarvam voice, and the guards react to **how he really said it**. Open
 http://127.0.0.1:8001/chupke. The insights are at `/chupke/findings`.
 
-**How to play.** Pick a language. The story, goals, choices and results are all in it. Each scene shows three ways Mithu can say
-the line: tap one and watch the guards. The words are the same in all three, so only the way of speaking is tested. If you chose
-wrong, you are caught and choose again. If Mithu slipped, send him again for free or go on.
+**The story.** The zamindar took every family's land papers and will sell the whole village to a merchant at sunrise. You, Meera and
+Mithu have one night to bring them back. It is one story in four parts and 16 scenes, from the banyan tree at sunset to the same
+tree at sunrise. The words are in `chupke/tale/`, one file for each of the 11 languages.
 
-**The story.** The harvest failed and the zamindar took every family's land papers. The eight scenes are one night of bringing them
-back, with a page of story before each scene and a happy ending after the last. It is in `chupke/story.yaml`, in all 11 languages.
+**How to play.** Pick a language, read or listen, and decide. The scenes are played in seven ways, set in `chupke/play.py` (`KIND`):
+
+| What you do | Scenes | What it tests in the voice |
+|---|---|---|
+| Choose how he says it | 4, 6, 8, 9, 11, 14 | Whisper, shout, speed, laugh, cry, sigh, cough |
+| Choose a feeling, then say which one you heard | 1, 3, 12 | Happy, sad and angry |
+| Choose the words | 2, 5, 15 | Whether every word is said |
+| Listen and set the lock | 7 | Reading a code |
+| Put a story in order | 10 | A longer line with changing voices |
+| Hold to run while he shouts, let go when he stops | 13 | Switching between shout and normal at the right moment |
+| Direct every sentence yourself | 16 | Any mix of styles |
+
+If you chose wrong, the story answers and you choose again. If Mithu slipped, send him again for free or go on.
+No machine here can tell a happy voice from a sad one, so the player's answer is the test. It is kept in the table `chupke_felt`.
+
+**The voices of the story.** Bulbul v3 tells it, v4 Flash is Meera, and v4 Pro is everybody else. Each line is made the first time it
+is needed and then kept, about 15 credits for a whole language. `CHUPKE_VOICE_MAX_CREDITS` stops this spending (default 180). The
+button "Voices" turns them off.
 
 **The report** comes after the ending (`chupke/ending.py`). It lists every choice, what Mithu did and the clip, then says where this voice
 fits and where to be careful, such as short whispers, long whispers, codes or laughs. A clip is judged on what was asked for, so a
@@ -95,7 +111,7 @@ another way, ten times each. On 27 December 2026 a Hindi sentence that starts wi
 picks the voice, transliteration writes English words in the page's own script, Bulbul reads, Saaras listens, and Sarvam-105B helps
 to mark what may be wrong. The page is sent to Sarvam. The limit is `CAP` in `book/page.py`, 60 credits in total.
 
-**The words** are in `chupke/lines.yaml`, and the three choices of each scene in `chupke/play.py`. Hindi and English lines are the
+**The words** are in `chupke/lines.yaml`, for the first eight scenes and in `chupke/tale/` for the others. The choices are in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
 Hindi voices, because Pro has none of their own.
 

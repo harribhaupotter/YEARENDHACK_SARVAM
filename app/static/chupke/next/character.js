@@ -69,15 +69,26 @@ export const ready = loading.then(() => true);
 
 // ---------------------------------------------------------------------------------------------- material
 // `kind` per vertex: 0 skin, 1 cloth, 2 block print, 3 tie-dye dots, 4 metal, 5 hair, 6 eye, 7 leather, 8 eye sparkle.
-const skinMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
-skinMaterial.onBeforeCompile = (s) => {
+const looks = new Map();
+/** cloth and hair: colours that replace the painted ones, so that four models can be a whole village. */
+function look(cloth, hair) {
+  const key = `${cloth}|${hair}`; if (looks.has(key)) return looks.get(key);
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  m.userData.dye = { uCloth: { value: new THREE.Color(cloth || '#fff') }, uHair: { value: new THREE.Color(hair || '#fff') }, uDye: { value: new THREE.Vector2(cloth ? 1 : 0, hair ? 1 : 0) } };
+  m.onBeforeCompile = (s) => paint(s, m.userData.dye); m.customProgramCacheKey = () => 'person'; looks.set(key, m); return m;
+}
+const paint = (s, dye) => {
+  Object.assign(s.uniforms, dye);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; attribute vec2 cloth; varying float vKind; varying vec2 vCloth;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind=kind; vCloth=cloth;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-    varying float vKind; varying vec2 vCloth;
+    varying float vKind; varying vec2 vCloth; uniform vec3 uCloth, uHair; uniform vec2 uDye;
     float is(float k){ return step(abs(vKind-k),.4); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
     { float px=length(fwidth(vCloth)); vec2 q;
+      float grey=dot(diffuseColor.rgb,vec3(.35,.5,.15));
+      diffuseColor.rgb=mix(diffuseColor.rgb,uCloth*(.35+1.3*grey),uDye.x*.88*min(1.,is(1.)+is(2.)+is(3.)+is(9.)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,uHair*(.6+grey),uDye.y*is(5.));
       float weave=sin(vCloth.x*1500.)*sin(vCloth.y*1500.)*(1.-smoothstep(.0006,.002,px));
       diffuseColor.rgb*=1.+weave*.09*(is(1.)+is(2.)+is(3.)+is(9.));
       if(is(9.)>.5){ // brocade: gold leaves in a lattice
@@ -97,6 +108,7 @@ skinMaterial.onBeforeCompile = (s) => {
       { float f=1.-saturate(dot(normalize(vViewPosition),normal)); // a little light through skin and cloth edges, so nobody melts into the night
         totalEmissiveRadiance+=diffuseColor.rgb*(.08+.75*f*f*f)+is(0.)*vec3(.10,.022,.012)*f*f+is(8.)*vec3(.9); }`);
 };
+const skinMaterial = look();
 
 // ---------------------------------------------------------------------------------------------- poses
 // hip: height as a share of standing. bend: hips, spine, chest, neck, head as [x, y, z].
@@ -220,6 +232,9 @@ export class Character {
   /** true: dressed as a party guest (turban and shawl, no headband, scarf or loot bag). Only the thief has a second look. */
   get disguise() { return !!this.guest; }
   set disguise(on) { this.guest = !!on; this.meshes.forEach((m, i) => { m.geometry = this.model.geos[i][on ? 1 : 0]; }); }
+
+  /** Another person from the same model. size: 1 is a grown-up. */
+  wear({ cloth, hair, size = 1 }) { const m = look(cloth, hair); this.meshes.forEach((x) => { x.material = m; }); this.group.scale.setScalar(SIZE * size); return this; }
 
   place(x, z, heading) {
     this.group.position.set(x, 0, z); this.heading = this.group.rotation.y = heading;
