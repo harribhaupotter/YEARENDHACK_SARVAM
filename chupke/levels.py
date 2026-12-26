@@ -81,6 +81,7 @@ LEVELS = [
 SHOWN = ("id", "title", "goal", "brief", "rule", "watch", "tests", "starters", "limit", "par", "sentences", "listener")  # what the page gets
 BY_ID = {x["id"]: x for x in LEVELS}
 LINES = yaml.safe_load(Path(__file__).with_name("lines.yaml").read_text())  # {language: what the player reads and Mithu says}
+STORY = yaml.safe_load(Path(__file__).with_name("story.yaml").read_text())  # the story between the scenes, and the words of the report
 for _x in LINES.values():  # the key words in the other languages. Every script is different or close enough to share one list
     for _f, _forms in zip([f for x in LEVELS for f in x["facts"]], _x["hear"]):
         _f["accept"] = _f["accept"] + _forms

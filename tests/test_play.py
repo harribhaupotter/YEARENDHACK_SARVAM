@@ -3,7 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from chupke import engine, levels, play
+from chupke import ending, engine, levels, play
+from db import store
 from evaluator import text as T
 from runner import cases, suites
 
@@ -73,3 +74,45 @@ def test_the_page_gets_everything_in_one_request(api):
 
 def test_sayings_and_the_old_story_are_gone(api):
     assert api.get("/story").status_code == 404 and api.get("/api/story").status_code == 404
+
+
+def test_the_story_is_whole_in_every_language():
+    want = levels.STORY["english"]
+    assert set(levels.STORY) == set(levels.LINES) and list(want["beats"]) == [x["id"] for x in levels.LEVELS] and set(want["uses"]) == set(ending.USES)
+    for lang, x in levels.STORY.items():
+        assert x["intro"] and len(x["ending"]) == 3 and all(x["ending"]), lang
+        for k in ("beats", "uses", "report"):
+            assert x[k].keys() == want[k].keys() and all(x[k].values()), (lang, k)
+
+
+def clip(level, parts, sounds=(), facts=(), pace=1.0):
+    return dict(level=level, payload=dict(pace=pace), result=dict(parts=[dict(asked=a, heard=h, ok=None if h == "unclear" else a == h) for a, h in parts],
+                sounds=[dict(kind=k, status=s, heard=h) for k, s, h in sounds], facts=[dict(name="x", heard=f) for f in facts]))
+
+
+def test_a_clip_counts_for_what_was_asked_not_for_what_the_scene_needed():
+    assert ending.uses(clip("sleeping", [("shout", "shout")], facts=[True])) == dict(shout=True)
+    assert ending.uses(clip("corridor", [("whisper", "whisper")] * 3 + [("whisper", "normal")], facts=[True])) == dict(long=False)
+    assert ending.uses(clip("distraction", [("shout", "shout"), ("whisper", "unclear")], facts=[True])) == dict(shout=True, whisper=None, switch=None)
+    assert ending.uses(clip("code", [("whisper", "whisper")], facts=[False])) == dict(whisper=False, numbers=False)
+    assert ending.uses(clip("time", [("whisper", "whisper")], facts=[True], pace=1.2)) == dict(whisper=True, fast=True)
+    t = clip("party", [("normal", "normal")] * 2, [("laugh", "other", "cry"), ("cough", "missing", None)], [True])
+    assert ending.uses(t) == dict(sound=False) and ending.slips(t) == [dict(asked="laugh", heard="cry"), dict(asked="cough", heard=None)]
+
+
+def test_the_report_adds_up(api):
+    con = engine.db()
+    before = {u["use"]: u["all"]["n"] for u in ending.build([])["uses"]}
+
+    def save(tid, source, t):
+        store.insert(con, "chupke_turns", dict(id=tid, mode="sarvam", source=source, model="m", level=t["level"], lang="hindi", voice="v", attempt=1, payload_json=store.dumps(t["payload"]), result_json=store.dumps(t["result"]), transcript="कुछ और"))
+    save("good", "game", clip("sleeping", [("whisper", "whisper")], facts=[True]))
+    save("bad", "game", clip("sleeping", [("whisper", "normal")], facts=[False]))
+    save("unsure", "game", clip("sleeping", [("whisper", "unclear")], facts=[True]))
+    save("older", "fixed", clip("sleeping", [("whisper", "whisper")], facts=[True]))
+    save("taught", "calibration", clip("sleeping", [("whisper", "normal")], facts=[True]))
+    con.close()
+    r = api.post("/api/chupke/ending", json=dict(turns=["good", "bad", "unsure", "nobody"])).json()
+    assert [t["ok"] for t in r["turns"]] == [True, False, None] and r["turns"][1]["heard"] == "कुछ और" and (r["voice"]["k"], r["voice"]["n"]) == (1, 2)
+    w = next(u for u in r["uses"] if u["use"] == "whisper")
+    assert (w["now"]["k"], w["now"]["n"]) == (1, 2) and w["all"]["n"] - before.get("whisper", 0) == 3 and w["early"]

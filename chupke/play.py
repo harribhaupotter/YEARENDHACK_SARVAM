@@ -43,12 +43,12 @@ def shown():
     for lang, x in levels.LINES.items():
         scenes = []
         for level in levels.LEVELS:
-            scene, ways = x["scenes"][level["id"]], []
+            scene, ways, tale = x["scenes"][level["id"]], [], levels.STORY[lang]
             for i in range(len(CHOICES[level["id"]])):
                 todo, pace = steps(lang, level["id"], i)
                 ways.append(dict(id=i, steps=todo, pace="fast" if pace > 1 else "slow" if pace < 1 else None))
-            scenes.append(dict(id=level["id"], see=scene["see"], do=scene["do"], limit=level.get("limit"), choices=ways))
-        out[lang] = dict(name=x["name"], code=engine.CODES[lang], ui=x["ui"], ways=x["ways"], scenes=scenes)
+            scenes.append(dict(id=level["id"], story=tale["beats"][level["id"]], see=scene["see"], do=scene["do"], limit=level.get("limit"), choices=ways))
+        out[lang] = dict(name=x["name"], code=engine.CODES[lang], ui=x["ui"], ways=x["ways"], scenes=scenes, **{k: tale[k] for k in ("intro", "ending", "uses", "report")})
     return out
 
 

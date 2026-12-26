@@ -40,6 +40,14 @@ http://127.0.0.1:8001/chupke. The insights are at `/chupke/findings`.
 the line: tap one and watch the guards. The words are the same in all three, so only the way of speaking is tested. If you chose
 wrong, you are caught and choose again. If Mithu slipped, send him again for free or go on.
 
+**The story.** The harvest failed and the zamindar took every family's land papers. The eight scenes are one night of bringing them
+back, with a page of story before each scene and a happy ending after the last. It is in `chupke/story.yaml`, in all 11 languages.
+
+**The report** comes after the ending (`chupke/ending.py`). It lists every choice, what Mithu did and the clip, then says where this voice
+fits and where to be careful, such as short whispers, long whispers, codes or laughs. A clip is judged on what was asked for, so a
+wrong choice still tests the voice. "Fits" means at least 80% of the clips from all games so far were right, and anything under 10
+clips is marked as an early sign. Clips nobody could judge and automatic retests are not counted.
+
 **The words** are in `chupke/lines.yaml`, and the three choices of each scene in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
 Hindi voices, because Pro has none of their own.

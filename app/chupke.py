@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, FiniteFloat
 
 import config
-from chupke import engine, levels, pack, play, practice, report, sounds, studies
+from chupke import ending, engine, levels, pack, play, practice, report, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import BudgetExceeded
@@ -40,6 +40,11 @@ class Send(BaseModel):
     choice: int = Field(ge=0, le=9)
     code: str | None = Field(None, pattern=r"^[0-9]{4}$")
     attempt: int = Field(1, ge=1, le=99)
+
+
+class Night(BaseModel):
+    """The clips of one finished game, in the order they were played."""
+    turns: list[str] = Field(max_length=200)
 
 
 class Normal(BaseModel):
@@ -146,6 +151,11 @@ async def play_turn(body: Send):
         raise HTTPException(422, "The code is missing.")
     text, pace = play.script(body.lang, body.level, body.choice, body.code)
     return await turn(Turn(mode="sarvam", level=body.level, script=text, voice=play.voice(body.lang), lang=body.lang, pace=pace, code=body.code, attempt=body.attempt))
+
+
+@router.post("/api/chupke/ending")
+def get_ending(body: Night):
+    return ending.build(body.turns)
 
 
 @router.post("/api/chupke/turn")

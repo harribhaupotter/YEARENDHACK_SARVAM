@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null && k !== false)); return e; };
 let S, L, lang = localStorage.getItem('chupke-tongue') || 'hindi', at = -1, world, code, tries, sound, run = 0; // run: a new number stops whatever was playing
-const won = new Set();
+const won = new Set(), night = []; // night: every line sent in this game, for the report
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 async function api(path, body) {
@@ -38,10 +38,13 @@ function start() {
   const langs = el('div', { id: 'langs' }, ...Object.entries(S.languages).map(([k, x]) => {
     const b = button(x.name, () => { speak(k); localStorage.setItem('chupke-tongue', k); start(); $('#langs [aria-pressed=true]').focus(); }); b.lang = x.code; b.setAttribute('aria-pressed', k === lang); return b;
   }));
-  panel(text('line', L.ui.story), langs, row(button(L.ui.play, () => open(0), 'go')), !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear Mithu.'));
+  panel(text('line', L.intro), langs, row(button(L.ui.play, () => { won.clear(); night.length = 0; open(0); }, 'go')), !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear Mithu.'));
 }
 
-function open(i) { stop(); at = i; tries = 1; code = String(1000 + Math.floor(Math.random() * 9000)); steps(); choose(); }
+function open(i) { stop(); at = i; tries = 1; code = String(1000 + Math.floor(Math.random() * 9000)); steps(); stage(); tell([L.scenes[i].story], choose); }
+
+// One page of the story at a time, over the scene it is about.
+function tell([now, ...rest], then) { panel(text('line tale', now), row(button(L.ui.next, () => (rest.length ? tell(rest, then) : then()), 'go'))); }
 
 const fill = (t) => t.replace('{code}', [...code].join(' '));
 
@@ -75,6 +78,7 @@ async function send(c) {
     if (mine !== run) return;
     world?.thinking(false);
     if (r.outcome === 'edit') throw new Error(r.tips.join(' '));
+    if (!night.some((x) => x.id === r.id)) night.push({ id: r.id, scene: at, choice: c, right: r.fault !== 'you' });
     await play(r, mine);
     if (mine !== run) return;
     if (s.id === 'code') { world?.lock(r.digits || ''); await wait(1500); }
@@ -128,7 +132,32 @@ function result(r, c, good) {
     good ? row(button(L.ui.next, onward, 'go'), hear) : slip ? row(button(L.ui.again, () => send(c), 'go'), button(L.ui.next, onward), hear) : row(button(L.ui.choose, choose, 'go'), hear));
 }
 
-function end() { stop(); steps(); panel(text('verdict won', L.ui.end), row(button(L.ui.restart, () => { won.clear(); start(); }, 'go'))); }
+function end() { stop(); steps(); tell(L.ending, report); }
+
+// What the choices did, and where this voice fits. The server counts; the page only shows it.
+async function report() {
+  const w = L.report, mine = run;
+  let d; try { d = await api('/ending', { turns: night.map((x) => x.id) }); } catch (e) { panel(text('line', e.message), row(button(L.ui.again, report, 'go'))); return; }
+  if (mine !== run) return;
+  const by = Object.fromEntries(d.turns.map((x) => [x.id, x])), of = (r) => `${r.k} / ${r.n}`, name = (k) => L.ways[k] || w.unsure;
+  const first = L.scenes.map((_, i) => night.find((x) => x.scene === i)).filter(Boolean);
+  const number = (label, value) => el('div', {}, el('b', { textContent: value }), el('span', { textContent: label }));
+  const use = (u) => el('li', {}, el('b', { textContent: L.uses[u.use] }), el('span', { className: 'note', textContent: `${u.now.n ? `${w.now}: ${of(u.now)} · ` : ''}${w.all}: ${of(u.all)}${u.early ? ` (${w.early})` : ''}` }));
+  const group = (title, cls, items) => items.length > 0 && el('section', {}, el('h2', { className: cls, textContent: title }), el('ul', {}, ...items.map(use)));
+  const line = (x) => {
+    const r = by[x.id] || {}, state = r.ok === true ? ['won', w.did] : r.ok === false ? ['caught', w.slip] : ['note', w.unsure];
+    const why = [...(r.slips || []).map((s) => `${name(s.asked)} → ${s.heard ? name(s.heard) : '✗'}`), r.heard && `“${r.heard}”`].filter(Boolean).join(', ');
+    return el('li', {}, el('i', { textContent: x.scene + 1 }),
+      el('div', {}, el('span', { textContent: [...new Set([x.choice.pace, ...x.choice.steps.map((s) => s.way)].filter(Boolean))].map(name).join(' + ') }), !x.right && el('small', { className: 'slipped', textContent: w.wrong })),
+      el('div', {}, el('span', { className: state[0], textContent: `${L.ui.mithu}: ${state[1]}` }), why && el('small', { textContent: why })),
+      button('▶', () => { sound?.pause(); play({ id: x.id }, run, true).catch(() => {}); }));
+  };
+  const list = el('ol', { className: 'lines' }, ...night.map(line)); list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-label', L.ui.hear));
+  panel(text('verdict', w.title), el('div', { className: 'numbers' }, number(w.right, `${first.filter((x) => x.right).length} / ${first.length}`), number(w.voice, of(d.voice))),
+    el('div', { className: 'uses' }, group(w.fits, 'won', d.uses.filter((u) => u.fits)), group(w.avoid, 'caught', d.uses.filter((u) => !u.fits))),
+    el('h2', { textContent: w.choices }), list, row(button(L.ui.restart, start, 'go'), el('a', { className: 'btn', href: '/chupke/findings', textContent: w.more })));
+  $('#panel').scrollTop = 0;
+}
 
 // Names over the people, so nobody has to guess who is who.
 function tags() {
