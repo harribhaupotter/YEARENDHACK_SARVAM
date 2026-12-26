@@ -31,14 +31,15 @@ Filters: `--category financial_entities`, `--prompt fin-otp-enhi`. Control run: 
 
 A thief and their partner Meera are inside a haveli at night. The thief must stay hidden, so Mithu, a talking parrot, carries
 the messages. Mithu speaks with a Sarvam voice, and the guards react to **how he really said it**. Open
-http://127.0.0.1:8001/chupke. Findings are at `/chupke/findings`.
+http://127.0.0.1:8001/chupke. The insights are at `/chupke/findings`.
 
-**How to play.** The line is already there, one card for each sentence. Either way works, and nothing has to be typed:
+**How to play.** The game explains itself on the first visit, and again under **How to play**.
 
-- **Act it out.** Say the line into the microphone the way Mithu should. Really whisper, really cough. The cards change to
-  match you. The first time, you also read one text in your normal voice, because a whisper is only a whisper compared with
-  that. This needs a Sarvam key. Recordings are not saved.
-- **Tap a card** to change it from full voice to whisper to shout. In scenes that need a sound, **+** adds a laugh, cough, cry or sigh.
+1. Read the goal. Each scene has one goal and one rule.
+2. Choose Whisper, Full voice or Shout for each sentence. Some scenes also need a laugh, cough, cry or sigh in the right place.
+   Or say the line into the microphone, and the choices are set to match you. This needs a Sarvam key. The first time, you also
+   read one text in your normal voice. Recordings are not saved.
+3. Send Mithu and watch the guards. The result says whether it was your choice or the voice, and what the line taught us.
 
 Mithu gets the voice that has been played least, so the findings cover all of them. Settings has the voice, language and speed.
 

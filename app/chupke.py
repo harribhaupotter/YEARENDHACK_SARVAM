@@ -112,11 +112,10 @@ def setup():
         spent = con.execute("SELECT COALESCE(SUM(credits),0) FROM credit_ledger WHERE run_id='chupke'").fetchone()[0]
     finally:
         con.close()
-    keep = ("id", "title", "brief", "tip", "tests", "starters", "limit", "par", "sentences", "listener")
     # Mithu borrows the voice that has been tested least, so the findings cover all of them.
     turn = {m: {x: sorted(cast, key=lambda v: used.get((m, v), 0)) for x, cast in langs.items()} for m, langs in engine.CAST.items()}
     return dict(live=live(), real_words=practice.available(), cast=engine.CAST, order=turn, normal=engine.NORMAL, spent=round(spent, 2), cap=config.CHUPKE_CREDITS,
-                levels=[{k: x.get(k) for k in keep} | dict(sounds=[s["kind"] for s in x.get("sounds", [])]) for x in levels.LEVELS])
+                levels=levels.shown())
 
 
 @router.post("/api/chupke/turn")

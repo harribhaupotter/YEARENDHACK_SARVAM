@@ -130,9 +130,8 @@ def build(folder):
     for a in found["answers"]:
         for i in filter(None, (a["listen"][0]["bad"], a["listen"][0]["good"])):
             clip(con.execute("SELECT audio_path FROM chupke_turns WHERE id=?", [i]).fetchone()[0], i)
-    keep = ("id", "title", "brief", "tip", "tests", "starters", "limit", "par", "sentences", "listener")
     setup = dict(live=True, demo=True, code=CODE, cast=engine.CAST, order={m: {x: list(c) for x, c in y.items()} for m, y in engine.CAST.items()}, normal=engine.NORMAL,
-                 levels=[{k: x.get(k) for k in keep} | dict(sounds=[s["kind"] for s in x.get("sounds", [])]) for x in levels.LEVELS])
+                 levels=levels.shown())
     (out / "demo.json").write_text(json.dumps(dict(setup=setup, turns=turns, again=again, report=found), ensure_ascii=False, separators=(",", ":")))
     (out / ".nojekyll").write_text("")
     con.close()

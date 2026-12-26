@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chupke findings</title>
+<title>Chupke insights</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css">
 <style>
@@ -15,14 +15,25 @@ td small{display:block;color:var(--mute)}.ear button{padding:10px 18px}.item p{m
 .hold .cell{text-align:center;padding:9px 16px!important;border:2px solid var(--page);border-radius:6px;background:color-mix(in srgb,var(--focus) calc(var(--p,0%) * .75),var(--card))}.hold th{padding-right:16px!important}
 #answers .no{opacity:.85}details{margin:18px 0}details>summary{cursor:pointer;font-weight:600;font-size:1.05rem}
 .demo :is(#save,#pack,#mode,.ear,#ask,#run,.fields:has(#takes)){display:none!important}
+.lede{font-size:1.15rem;color:var(--ink);margin:14px 0 18px}#short{padding:16px 20px}#short h2{margin:0 0 8px}#short ul{margin:0;padding-left:20px;display:grid;gap:7px;max-width:85ch}
+.path{list-style:none;counter-reset:n;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 26px}.path li{counter-increment:n;color:var(--mute);padding-top:12px;border-top:2px solid var(--line)}.path li b{display:block;color:var(--ink)}.path li b::before{content:counter(n) ". "}
 progress{width:220px;accent-color:var(--focus)}
 </style>
 </head>
 <body><main>
-<div class="bar"><h1>Findings</h1><nav><a href="/chupke">Play</a></nav>
+<div class="bar"><h1>Insights</h1><nav><a href="/chupke">Back to the game</a></nav>
   <select id="mode" aria-label="Voice service"><option value="sarvam">Sarvam</option><option value="practice">Practice voice</option></select>
   <a class="btn" id="save">Save as Markdown</a><a class="btn" id="pack">Pack for Sarvam, with clips</a></div>
 <div id="mock" hidden>These numbers are from the practice voice on this Mac. They say nothing about Sarvam.</div>
+<p class="lede">Chupke tests one thing: does Sarvam's AI voice really whisper, shout, laugh, cry and cough when it is told to?</p>
+<section id="short" class="panel" hidden><h2>In short</h2><ul></ul></section>
+<h2>Where these insights come from</h2>
+<ol class="path">
+  <li><b>Play finds problems.</b> Two judges listen to every line sent in the game. Player mistakes are kept apart.</li>
+  <li><b>Retests rule out luck.</b> When the voice slips, the same line is sent five more times.</li>
+  <li><b>Experiments find the cause.</b> Two lines that differ in one way are sent on all ten voices.</li>
+  <li><b>People check the judges.</b> Your team listens blind and says what they hear.</li>
+</ol>
 <div class="stats" id="stats"></div>
 <p id="error" class="bad" role="alert"></p>
 
@@ -88,6 +99,15 @@ async function load() {
   $('#mock').hidden = mode() === 'sarvam'; $('#pack').href = '/api/chupke/pack.zip?mode=' + mode(); $('#save').href = '/api/chupke/report.md?mode=' + mode();
   $('#stats').replaceChildren(...[[r.totals.turns, 'lines played'], [r.totals.voice_slips, 'voice slips'], [r.totals.player_mistakes, 'player mistakes'], [r.totals.unclear, 'too close to call'], [r.totals.study + r.totals.fixed, 'test clips']].map(([n, x]) => { const d = make('div', x); d.prepend(make('b', n)); return d; }));
   $('#answers').replaceChildren(...r.answers.map(answer));
+  const name = (v) => v.voice.split('_')[0].replace(/^./, (c) => c.toUpperCase()) + (/warm$/.test(v.voice) ? ' (warm)' : ''), lines = [], end = (v) => v.each.at(-1);
+  for (const a of r.answers) if (a.verdict === 'clear' && a.say) lines.push(`${a.say} ${a.a.k} of ${a.a.n} clips came out right, against ${a.b.k} of ${a.b.n} without it.`);
+  if (r.hold.luck != null && r.hold.luck <= 0.05) {
+    const firm = r.hold.voices.filter((v) => end(v).n > 2 && end(v).k === end(v).n), weak = r.hold.voices.filter((v) => end(v).n > 2 && end(v).k / end(v).n < 0.34);
+    if (firm.length && weak.length) lines.push(`For long whispers the voice matters. ${firm.map(name).join(', ')} still whispered in the last of five sentences every time. ${weak.map(name).join(', ')} mostly did not.`);
+  }
+  if (r.cures[0] && r.cures[0].k / r.cures[0].n > 0.6) lines.push(`When a line keeps failing, what helped most was: ${r.cures[0].name} (right in ${r.cures[0].k} of ${r.cures[0].n}, on ${r.cures[0].slips} line${r.cures[0].slips > 1 ? 's' : ''} so far).`);
+  if (!r.ears.n) lines.push('No person has checked these results by ear yet. You can do that below.');
+  $('#short').hidden = !r.answers.some((a) => a.verdict !== 'none'); $('#short ul').replaceChildren(...lines.map((x) => make('li', x)));
   $('#hold').hidden = !r.hold.voices.length;
   if (r.hold.voices.length) {
     $('#holdnote').textContent = 'The same five sentences with one whisper tag, sent several times. Each cell shows how often that sentence was still a whisper.' + (r.hold.luck == null ? '' : r.hold.luck <= 0.05 ? ` The voice matters: luck would spread the voices this far apart about once in ${Math.round(1 / r.hold.luck).toLocaleString('en')} tries.` : ' So far the voices do not differ more than luck allows.');

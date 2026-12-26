@@ -36,22 +36,22 @@ ARMS = {
 }
 # a is the suspect, b is the same thing without it. measure: whisper (every sentence), last (only the last one) or cry.
 QUESTIONS = [
-    dict(id="cry", a="cry", b="plain", measure="whisper", ask="Does a cry stop a voice from whispering?", a_name="With [CRY] first", b_name="Without it",
+    dict(id="cry", say="A cry before a whisper stops the whisper.", a="cry", b="plain", measure="whisper", ask="Does a cry stop a voice from whispering?", a_name="With [CRY] first", b_name="Without it",
          yes="Yes. Put a cry in front, and the voices stop whispering the same words.", no="We found no proof of that. The same words were whispered about as often with a cry in front.",
          tip="Until this is fixed, send the cry and the whisper as two requests."),
-    dict(id="laugh", a="laugh", b="plain", measure="whisper", ask="Is it only crying, or does a laugh do it too?", a_name="With [LAUGH] first", b_name="Without it",
+    dict(id="laugh", say="A laugh before a whisper does the same.", a="laugh", b="plain", measure="whisper", ask="Is it only crying, or does a laugh do it too?", a_name="With [LAUGH] first", b_name="Without it",
          yes="A laugh does it too, so the problem is a sound before a whisper, not crying itself.", no="We found no proof that a laugh does it.",
          tip="Test every sound tag in front of every style tag."),
     dict(id="order", a="cry", b="inside", measure="whisper", ask="Does writing the whisper tag before the cry help?", a_name="[CRY] <whisper>", b_name="<whisper> [CRY]",
          yes="Yes. The order of the two tags decides it: the whisper survives more often when its tag comes first.", no="We found no proof that the order of the two tags matters.",
          tip="Write the style tag first, then the sound."),
-    dict(id="between", a="between", b="plain", measure="last", ask="Does a cry in the middle end a whisper?", a_name="Second sentence, after a [CRY]", b_name="The same sentence, no cry",
+    dict(id="between", say="A cry in the middle of a whispered line ends the whisper.", a="between", b="plain", measure="last", ask="Does a cry in the middle end a whisper?", a_name="Second sentence, after a [CRY]", b_name="The same sentence, no cry",
          yes="Yes. The voice whispers the first sentence, cries, and then often forgets to whisper.", no="We found no proof of that. The whisper came back after the cry.",
          tip="Send the part after the cry as its own request."),
     dict(id="again", a="between", b="again", measure="last", ask="Does a second whisper tag after the cry bring it back?", a_name="[CRY] and no new tag", b_name="[CRY] <whisper>",
          yes="Yes. The whisper comes back more often when it is asked for again.", no="We found no proof that it helps. Asking again after the cry did about as well as not asking.",
          tip="Repeat the style tag after every sound."),
-    dict(id="fade", a="long", b="alone", measure="last", ask="Does a whisper fade during a long line?", a_name="Fifth sentence of a long line", b_name="The same sentence alone",
+    dict(id="fade", say="A whisper fades during a long line.", a="long", b="alone", measure="last", ask="Does a whisper fade during a long line?", a_name="Fifth sentence of a long line", b_name="The same sentence alone",
          yes="Yes. The same sentence is whispered less often at the end of a long line than on its own.", no="We found no proof of that. The sentence did about as well at the end of a long line.",
          tip="Send one or two sentences at a time when the whisper matters."),
     dict(id="digits", a="digits", b="wall", measure="whisper", ask="Do numbers break a whisper?", a_name="Line with four digits", b_name="A similar line, no numbers",
@@ -123,7 +123,7 @@ def answer(q, clips, rate):
     bad, good = sample["a", False], sample["b", True]
     both = [v for v in bad if v in good]  # the same voice twice makes the fairest listening
     listen = [dict(voice=v, bad=bad[v], good=good[v]) for v in both] or [dict(voice=None, bad=next(iter(bad.values()), None), good=next(iter(good.values()), None))]
-    return dict(id=q["id"], ask=q["ask"], worse=worse,
+    return dict(id=q["id"], say=q.get("say"), ask=q["ask"], worse=worse,
                 a=dict(name=q["a_name"], **a), b=dict(name=q["b_name"], **b), luck=luck, voices=len(pairs), unsure=unsure,
                 worse_in=sum(x < y for x, y in pairs), listen=listen[:3])
 

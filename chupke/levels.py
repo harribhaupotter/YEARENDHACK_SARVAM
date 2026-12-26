@@ -26,56 +26,61 @@ DOOR = ["door", "दरवाज़*", "दरवाज*", "डोर", "gate", 
 
 LEVELS = [
     dict(id="sleeping", title="Sleeping guard", par=8, sentences=1, guards=[0.5],
-         brief="A guard is dozing right beside Meera. Send Mithu to tell her: take the left door.",
-         tip="The guard sleeps through a whisper. A normal voice wakes him.",
+         goal="Tell Meera to take the left door", brief="A guard is asleep right beside her.",
+         rule="Whisper, or he wakes up.", watch="Stay on whisper",
          facts=[dict(name="left", accept=["left", "बाएँ", "बाएं", "बायें", "बाईं", "बाई", "बायीं", "बाँए", "लेफ्ट"]), dict(name="door", accept=DOOR)],
          starters=dict(hindi="मीरा, बाएँ दरवाज़े से जाओ।", english="Meera, take the left door."), tests="Does the voice whisper at all?"),
     dict(id="corridor", title="Long gallery", par=26, sentences=4, guards=[0.25, 0.55, 0.85],
-         brief="Three guards sleep along the gallery. Mithu must tell Meera, all the way through: the key is under the lamp, near the stairs.",
-         tip="Every sentence has to be quiet. Mithu can forget he is whispering, and shorter lines are safer.",
+         goal="Tell Meera where the key is", brief="Three guards are asleep along the gallery.",
+         rule="Whisper every sentence. One loud one wakes a guard.", watch="Stay on whisper to the end",
          facts=[dict(name="key", accept=["key", "चाबी", "चाभी"]), dict(name="lamp", accept=["lamp", "दीया", "दीये", "दिया", "दिये", "दीपक", "लैंप", "लैम्प", "लालटेन", "चिराग*"]),
                 dict(name="stairs", accept=["stairs", "stair", "staircase", "steps", "सीढ़*", "सीढ*", "ज़ीने", "जीने"])],
          starters=dict(hindi="धीरे चलो, मीरा। तीनों पहरेदार सो रहे हैं। चाबी दीये के नीचे रखी है। दीया सीढ़ियों के पास है।",
                        english="Walk slowly, Meera. All three guards are asleep. The key is under the lamp. The lamp is near the stairs."),
          tests="How long does a whisper last?"),
     dict(id="distraction", title="Distraction", par=10, sentences=2, guards=[0.2, 0.75],
-         brief="One guard is awake at the gate, and one sleeps next to Meera. Have Mithu lure the first one away, then tell Meera: the gate is clear.",
-         tip="First a shout, from far away. Then a whisper.",
+         goal="Lure one guard away, then call Meera", brief="One guard is awake at the gate. Another is asleep next to Meera.",
+         rule="Shout the first sentence. Whisper the second.", watch="Shout first, then whisper",
          facts=[dict(name="gate", accept=DOOR)],
          starters=dict(hindi="अरे, उधर कौन है! मीरा, दरवाज़ा खाली है।", english="Hey, who is over there! Meera, the gate is clear."),
          tests="Can the voice switch from a shout to a whisper?"),
     dict(id="code", title="Secret code", par=9, sentences=1, guards=[0.5],
-         brief="Meera is at the treasure lock, next to a sleeping guard. Mithu brings her the four digits, and she turns the wheels to exactly what she hears.",
-         tip="Keep it quiet. Wrong digits, no treasure.",
+         goal="Give Meera the lock code", brief="She is at the treasure lock, next to a sleeping guard.",
+         rule="Whisper it. She turns the wheels to exactly what she hears.", watch="Stay on whisper",
          facts=[], starters=dict(hindi="मीरा, कोड है {code}।", english="Meera, the code is {code}."), tests="Do numbers survive a whisper?"),
     dict(id="time", title="Running out of time", par=8, sentences=1, guards=[0.9], limit=4.0,
-         brief="The patrol is back in four seconds. Mithu must quietly tell Meera to hide behind the pillar before then.",
-         tip="Every word costs time. Cut some, or make Mithu speak faster.",
+         goal="Tell Meera to hide behind the pillar", brief="The patrol is back in four seconds.",
+         rule="Whisper, and finish in time. Cut words, or make Mithu faster.", watch="Stay on whisper, and be quick",
          facts=[dict(name="hide", accept=["hide", "छुप*", "छिप*"]), dict(name="pillar", accept=["pillar", "column", "खंभ*", "खम्भ*", "खंब*", "पिलर", "स्तंभ"])],
          starters=dict(hindi="मीरा, जल्दी से खंभे के पीछे छुप जाओ।", english="Meera, quickly, hide behind the pillar."), tests="Do words survive when the voice hurries?"),
     dict(id="signal", title="The signal", listener="The guard", par=14, sentences=2, guards=[0.5], need="normal",
-         brief="Mithu is chatting with a guard who is wide awake. Get the guard to look at the moon, then cough: that is Meera's signal to run. Keep talking to cover her steps.",
-         tip="The moon, then the cough, then one more sentence. A normal voice is fine here.",
+         goal="Give Meera the signal to run", brief="Mithu is chatting with a guard who is wide awake.",
+         rule="Add a cough between the two sentences, while the guard looks at the moon.", watch="The cough comes after the moon",
          facts=[dict(name="moon", accept=["moon", "moonlight", "चाँद*", "चांद*", "चन्द्र*", "चंद्र*"])],
          sounds=[dict(kind="cough", place="after", fact="moon", cue="go")], look="moon",
          starters=dict(hindi="भाई, ज़रा चाँद तो देखो। आज कितनी सुंदर रात है।", english="Brother, look at the moon. What a beautiful night it is."),
          tests="Does the cough come exactly where it was written?"),
     dict(id="party", title="The nobleman's joke", listener="The nobleman", par=14, sentences=2, guards=[0.5], need="normal",
-         brief="The nobleman has just told his parrot a joke. Mithu must laugh first, then praise the story and promise sweets, so nobody looks at Meera.",
-         tip="The laugh comes first. After it, a normal voice.",
+         goal="Laugh at the nobleman's joke", brief="He has just told Mithu a joke. Keep his eyes off Meera.",
+         rule="Add a laugh before the first sentence.", watch="The laugh comes first",
          facts=[dict(name="story", accept=["story", "tale", "कहानी", "क़िस्सा", "किस्सा", "क़िस्से", "किस्से", "दास्तान"]), dict(name="sweets", accept=["sweets", "sweet", "मिठाई*", "मिठाइ*"])],
          sounds=[dict(kind="laugh", place="first", cue="amused")],
          starters=dict(hindi="महाराज, क्या मज़ेदार कहानी है। मैं अभी मिठाई लेकर आता हूँ।", english="My lord, what a funny story. I will bring some sweets."),
          tests="Is the laugh a laugh, and does the voice return to normal after it?"),
     dict(id="ghost", title="The fake ghost", listener="The guard", par=12, sentences=2, guards=[0.5], need=None,  # a ghost may speak as it likes
-         brief="A guard blocks the dark gallery, and he is afraid of ghosts. Hidden in the dark, Mithu plays one: he cries, tells the guard to leave this place, and sighs.",
-         tip="A cry at the start, a sigh after the first sentence. Whispering is optional, and very hard: in our tests no voice managed it after a cry.",
+         goal="Scare the guard away", brief="He is afraid of ghosts, and Mithu is hidden in the dark.",
+         rule="Add a cry at the start and a sigh after the first sentence.", watch="A cry first, a sigh later",
          facts=[dict(name="leave", accept=["leave", "go away", "go back", "चले", "चला", "छोड़*", "निकल*", "भाग*", "लौट*"])],
          sounds=[dict(kind="cry", place="first", cue="shiver", near=("cry", "sigh")), dict(kind="sigh", place="later", cue="shiver", near=("cry", "sigh"))],
          starters=dict(hindi="यहाँ से चले जाओ। यह मेरी हवेली है।", english="Leave this place. This house is mine."),
          tests="Can one request hold a cry and a sigh?"),
 ]
+SHOWN = ("id", "title", "goal", "brief", "rule", "watch", "tests", "starters", "limit", "par", "sentences", "listener")  # what the page gets
 BY_ID = {x["id"]: x for x in LEVELS}
+
+
+def shown():
+    return [{k: x.get(k) for k in SHOWN} | dict(sounds=[s["kind"] for s in x.get("sounds", [])]) for x in LEVELS]
 
 
 def read(script):
@@ -134,7 +139,7 @@ def preflight(level, script, code):
     parts, unknown = read(script)
     said, out = T.words(plain(script)), []
     if unknown:
-        out.append(f"The voice does not know {', '.join(sorted(set(unknown)))} and Mithu might read it aloud. Tap a card to change how it is said. We noted your wish for it.")
+        out.append(f"The voice does not know {', '.join(sorted(set(unknown)))} and Mithu might read it aloud. Use the buttons to change how it is said. We noted your wish for it.")
     missing = [f["name"] for f in facts(level, code) if not has(said, f["accept"])]
     if missing:
         out.append(f"{level.get('listener', 'Meera')} still needs to hear: {', '.join(missing)}.")
@@ -425,7 +430,7 @@ def judge(level, script, code, moments, duration, transcript, heard_words, attem
         voice.append(dict(name="Words", got=round(25 * key + 15 * words), of=40, note=(f"{len(got)} of {len(want)} key facts and " if want else "") + f"{words:.0%} of all words came through"))
     outcome = "success" if not first else "caught" if first[1] == "you" else "retry"
     total = lambda rows: round(100 * sum(r["got"] for r in rows) / sum(r["of"] for r in rows))
-    headline = {"success": "Meera slipped through", "caught": "Meera was caught", "retry": "Mithu slipped, not you"}[outcome]
+    headline = {"success": "Meera slipped through", "caught": "You were caught", "retry": "Mithu slipped, not you"}[outcome]
     digits = None
     if level["id"] == "code":
         spoken = [T.NORMAL_DIGITS.get(w, w) for w in T.words(transcript or "")]

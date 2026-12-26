@@ -4,7 +4,7 @@ const make = (tag, text, cls) => { const e = document.createElement(tag); if (te
 const STATE = { whisper: 'Whisper', normal: 'Full voice', shout: 'Shout', unclear: 'Not sure', silence: 'Pause', laugh: 'Laugh', cry: 'Cry', sigh: 'Sigh', cough: 'Cough' };
 const PLACE = [-68, 0, 68]; // needle angle for whisper, normal and shout
 const best = JSON.parse(localStorage.getItem('chupke-best') || '{}');
-const drafts = {}, NEXT = { normal: 'whisper', whisper: 'shout', shout: 'normal' }, SOUNDS = ['laugh', 'cough', 'cry', 'sigh'];
+const drafts = {}, STYLES = ['whisper', 'normal', 'shout'], SOUNDS = ['laugh', 'cough', 'cry', 'sigh'];
 let setup, level, code, tries = 1, world, drawn, last, busy = false, playing = 0, poll, cards = [], chosen = false, take = null;
 
 const clip = window.chupkeClip || ((path) => path); // the recorded demo keeps its clips elsewhere
@@ -16,23 +16,45 @@ async function api(path, body) {
   return data;
 }
 
-function show(id) { for (const s of ['desk', 'booth', 'play', 'result']) $('#' + s).hidden = s !== id; $('#meter').hidden = id !== 'play'; }
+function show(id) {
+  for (const s of ['desk', 'booth', 'play', 'result']) $('#' + s).hidden = s !== id;
+  $('#meter').hidden = id !== 'play'; $('#tags').hidden = id !== 'desk';
+}
 
 function scenes() {
-  $('#scenes').replaceChildren(...setup.levels.map((x) => {
-    const b = make('button', x.title); b.type = 'button';
-    b.setAttribute('aria-current', x === level);
-    if (best[x.id]) b.append(make('b', best[x.id]));
+  $('#scenes').replaceChildren(...setup.levels.map((x, i) => {
+    const b = make('button', null, best[x.id] != null ? 'won' : ''); b.type = 'button';
+    b.append(make('i', best[x.id] != null ? '✓' : i + 1), make('span', x.title));
+    b.setAttribute('aria-current', x === level); b.title = x.title;
+    b.setAttribute('aria-label', `Scene ${i + 1}, ${x.title}${best[x.id] != null ? `, done, ${best[x.id]} of 100 points` : ''}`);
     b.onclick = () => { if (!busy) open(x); };
     return b;
   }));
   $('#scenes [aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
+// Name tags over the people, so nobody has to guess who is who.
+function tags() {
+  requestAnimationFrame(tags);
+  if (!world?.at || !level || $('#tags').hidden) return;
+  const who = level.id === 'ghost' ? [['thief', 'You'], ['parrot', 'Mithu']] : [['thief', 'You and Mithu']];
+  who.push(['meera', 'Meera'], ['guard', level.sounds.length ? 'Guard, awake' : level.id === 'distraction' ? 'Guard, awake' : level.limit ? 'Patrol' : 'Guard, asleep']);
+  if (level.id === 'party') who.push(['noble', 'Nobleman']);
+  const box = $('#tags'), floor = $('#desk').getBoundingClientRect().top - 30;
+  while (box.children.length < who.length) box.append(make('span'));
+  [...box.children].forEach((e, i) => {
+    const at = who[i] && world.at(who[i][0]), on = !!at?.seen && at.y > 70 && at.y < floor;
+    e.hidden = !on; if (!on) return;
+    if (e.textContent !== who[i][1]) e.textContent = who[i][1];
+    e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`;
+  });
+}
+
 // A line is a row of cards: {text, style} is a sentence and {sound} is a laugh, cough, cry or sigh.
 const split = (text) => (text.match(/[^।.!?…\n]*[।.!?…\n]+|[^।.!?…\n]+$/g) || []).map((x) => x.trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
 const key = () => level.id + $('#lang').value;
-const fresh = () => split(level.starters[$('#lang').value].replace('{code}', [...code].join(' '))).map((text) => ({ text, style: 'normal' }));
+const fresh = () => split(level.starters[$('#lang').value].replace('{code}', [...code].join(' '))).map((text) => ({ text, style: unset() }));
+const unset = () => (level.sounds.length ? 'normal' : null); // where the style is the puzzle, nothing is chosen for you
 const spoken = () => cards.filter((c) => c.text);
 
 // Cards to the text Sarvam gets. A style tag lasts until the next one, so it is only written when the style changes.
@@ -40,50 +62,61 @@ function script() {
   let now = 'normal';
   return cards.map((c) => {
     if (c.sound) return `[${c.sound.toUpperCase()}]`;
-    const mark = c.style === now ? '' : c.style === 'normal' ? `</${now}>` : `<${c.style}>`;
-    now = c.style; return mark + c.text;
+    const mark = !c.style || c.style === now ? '' : c.style === 'normal' ? `</${now}>` : `<${c.style}>`;
+    now = c.style || now; return mark + c.text;
   }).join(' ');
 }
 
 function draw(focus) {
   drafts[key()] = cards;
-  const row = $('#line'), noisy = level.sounds.length || cards.some((c) => c.sound), out = [];
+  const noisy = level.sounds.length || cards.some((c) => c.sound), out = [], lack = level.sounds.some((k) => !cards.some((c) => c.sound === k));
   const gap = (i) => {
-    const box = make('details', null, 'gap'), head = make('summary', '+'), menu = make('div');
-    head.setAttribute('aria-label', i ? `Add a sound after “${cards[i - 1].text || cards[i - 1].sound}”` : 'Add a sound before the line');
-    for (const k of SOUNDS) { const b = make('button', STATE[k], k); b.type = 'button'; b.onclick = () => { cards.splice(i, 0, { sound: k }); draw(i); }; menu.append(b); }
+    const box = make('details', null, lack ? 'gap want' : 'gap'), head = make('summary', '+ Sound'), menu = make('div');
+    head.setAttribute('aria-label', i ? `Add a sound after “${cards[i - 1].text || STATE[cards[i - 1].sound]}”` : 'Add a sound before the line');
+    for (const k of SOUNDS) { const b = make('button', STATE[k], k); b.type = 'button'; b.onclick = () => { cards.splice(i, 0, { sound: k }); draw(); $('#say').focus(); }; menu.append(b); }
     box.append(head, menu); return box;
   };
   cards.forEach((c, i) => {
     if (noisy) out.push(gap(i));
-    const b = make('button', null, `card ${c.sound || c.style}`); b.type = 'button'; b.dataset.i = i;
-    if (c.sound) { b.append(make('span', STATE[c.sound]), make('small', 'Remove')); b.setAttribute('aria-label', `${STATE[c.sound]}. Remove it`); b.onclick = () => { cards.splice(i, 1); draw(Math.max(0, i - 1)); }; }
-    else { b.append(make('span', c.text), make('small', STATE[c.style] + (localStorage.getItem('chupke-tapped') ? '' : ', tap to change'))); b.setAttribute('aria-label', `${c.text} ${STATE[c.style]}. Change to ${STATE[NEXT[c.style]].toLowerCase()}`); b.onclick = () => { localStorage.setItem('chupke-tapped', 1); c.style = NEXT[c.style]; draw(i); }; }
-    out.push(b);
+    const e = make('div', null, `card ${c.sound || c.style || 'unset'}`);
+    if (c.sound) {
+      const b = make('button', 'Remove', 'plain'); b.type = 'button'; b.setAttribute('aria-label', `Remove the ${c.sound}`); b.onclick = () => { cards.splice(i, 1); draw(); };
+      e.append(make('p', STATE[c.sound]), b);
+    } else {
+      const pick = make('div', null, 'pick'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', `How to say “${c.text}”`);
+      for (const k of STYLES) { const b = make('button', STATE[k], k); b.type = 'button'; b.setAttribute('aria-pressed', c.style === k); b.onclick = () => { c.style = k; $('#tips').textContent = ''; draw([i, k]); }; pick.append(b); }
+      e.append(make('p', c.text), pick);
+    }
+    out.push(e);
   });
   if (noisy) out.push(gap(cards.length));
-  row.replaceChildren(...out);
-  if (focus != null) row.querySelector(`[data-i="${focus}"]`)?.focus();
+  $('#line').replaceChildren(...out);
+  if (focus) [...$('#line').querySelectorAll('.card')][focus[0]]?.querySelector('.pick .' + focus[1])?.focus();
+  const said = spoken(), open = said.filter((c) => !c.style);
+  $('#same').hidden = !(said.length > 2 && open.length && open.length < said.length);
+  $('#desk').classList.toggle('ready', !open.length && !lack);
 }
 
 function wording(on) {
   const box = $('#script');
   if (on) { box.value = spoken().map((c) => c.text).join(' '); }
   else if (!box.hidden) { // each sentence keeps its style, and each sound its place
-    const old = spoken(), texts = split(box.value), next = texts.map((text, i) => ({ text, style: (old[i] || old.at(-1))?.style || 'normal' }));
+    const old = spoken(), texts = split(box.value), next = texts.map((text, i) => ({ text, style: old[i] ? old[i].style : unset() }));
     let n = 0; const marks = cards.flatMap((c) => c.sound ? [[Math.min(n, next.length), c]] : (n++, []));
     if (next.length) { for (const [at, c] of marks.reverse()) next.splice(at, 0, c); cards = next; }
     draw();
   }
-  box.hidden = !on; $('#line').hidden = on; $('#words').textContent = on ? 'Use these words' : 'Change the words';
+  box.hidden = !on; $('#line').hidden = on; $('#words').textContent = on ? 'Use these words' : 'Change the words'; if (on) $('#same').hidden = true;
   if (on) box.focus();
 }
 
 function open(x) {
   stop(); mic.cancel();
   level = x; tries = 1; code = setup.code || String(1000 + Math.floor(Math.random() * 9000));
-  $('#brief h2').textContent = x.title + (x.id === 'code' ? ': ' + code : '');
-  $('#brief p').replaceChildren(x.brief + ' ', make('b', x.tip));
+  $('#where').textContent = `Scene ${setup.levels.indexOf(x) + 1} of ${setup.levels.length}: ${x.title}`;
+  $('#brief h2').textContent = x.goal + (x.id === 'code' ? `: ${code}` : '');
+  $('#about1 span').textContent = x.brief; $('#about1 b').textContent = x.rule; $('#watch').textContent = x.watch;
+  $('#step1').textContent = x.sounds.length ? `Put the ${x.sounds.join(' and the ')} in the right place` : x.sentences > 1 ? 'Choose how Mithu says each sentence' : 'Choose how Mithu says it';
   $('#speed').hidden = !x.limit; $('#pace').value = '1';
   if (!chosen) voices();
   deal();
@@ -102,10 +135,11 @@ function voices() {
 }
 
 async function say(e) {
-  e.preventDefault();
+  e?.preventDefault();
   if (busy) return;
   if (!$('#script').hidden) wording(false);
   if (!spoken().length) { $('#tips').textContent = 'Mithu needs something to say.'; return; }
+  if (spoken().some((c) => !c.style)) { $('#tips').textContent = 'First choose Whisper, Full voice or Shout for every sentence.'; $('#line .unset button')?.focus(); return; }
   busy = true;
   const m = $('#mode').value, l = $('#lang').value, v = $('#voice').value;
   $('#tips').textContent = ''; $('#say').disabled = $('#mic').disabled = true; $('#say').textContent = 'Mithu is on his way…'; world?.thinking(true);
@@ -150,10 +184,10 @@ async function act() {
     take = null;
     if (r.base) { sessionStorage.setItem('chupke-normal', JSON.stringify(r.base)); more = true; return; }
     cards = r.cards; draw(); show('desk'); $('#line').classList.remove('new'); void $('#line').offsetWidth; $('#line').classList.add('new');
-    $('#tips').textContent = 'This is how Mithu heard you. Tap a card to change it, or send him.'; $('#say').focus();
+    $('#tips').textContent = 'This is how Mithu heard you. Send him, or change it with the buttons.'; $('#say').focus();
   } catch (e) {
     if (quit) return;
-    show('desk'); $('#tips').textContent = e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page, or tap the cards instead.' : e.name === 'NotFoundError' ? 'No microphone was found. Tap the cards instead.' : e.message;
+    show('desk'); $('#tips').textContent = e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page, or use the buttons instead.' : e.name === 'NotFoundError' ? 'No microphone was found. Use the buttons instead.' : e.message;
   } finally { if (!quit) { take = null; mic.cancel(); world?.acting?.(false); if (more) act(); } }
 }
 
@@ -221,8 +255,14 @@ async function finish(r) {
   const all = setup.levels.every((x) => best[x.id]);
   $('#result').dataset.outcome = r.outcome;
   $('#result h2').textContent = r.outcome === 'retry' && r.fault === 'nobody' ? 'Too close to call' : r.headline;
-  $('#why').textContent = r.detail + (r.outcome === 'retry' ? ' This try is free.' : '') + (r.outcome === 'success' && all ? ` All ${setup.levels.length} scenes done, ${Object.values(best).reduce((a, b) => a + b)} of ${setup.levels.length * 100} points.` : '');
-  $('#retry').textContent = r.outcome !== 'success' ? 'Try again' : r.you.total === 100 ? 'Play again' : 'Improve my score';
+  $('#why').textContent = r.detail + (r.outcome === 'retry' ? ' This try is free.' : r.outcome === 'caught' ? ` ${level.rule}` : '') + (r.outcome === 'success' && all ? ` All ${setup.levels.length} scenes done, ${Object.values(best).reduce((a, b) => a + b)} of ${setup.levels.length * 100} points.` : '');
+  const slip = r.outcome === 'retry';
+  $('#retry').textContent = slip ? 'Send him again' : r.outcome === 'caught' ? 'Fix my line' : 'Play it again';
+  $('#change').hidden = !slip;
+  const chip = (name, ok, text) => { const e = make('p', null, ok == null ? 'maybe' : ok ? 'yes' : 'no'); e.append(make('b', name), make('span', text)); return e; };
+  $('#blame').replaceChildren(chip('Your choice', r.fault !== 'you', r.fault === 'you' ? 'wrong for this scene' : 'right'),
+    chip("Mithu's voice", r.fault === 'voice' ? false : r.fault === 'nobody' ? null : r.fault === 'you' ? (r.parts.some((p) => p.ok === false) ? false : true) : true,
+      r.fault === 'voice' ? 'slipped' : r.fault === 'nobody' ? 'hard to tell' : r.parts.some((p) => p.ok === false) ? 'slipped too' : 'did as told'));
   $('#retry').className = r.outcome === 'success' ? '' : 'go'; $('#next').className = r.outcome === 'success' ? 'go' : '';
   r.you ? card($('#you'), 'Your directing', r.you) : $('#you').replaceChildren();
   r.voice ? card($('#them'), "Mithu's voice", r.voice) : $('#them').replaceChildren();
@@ -238,7 +278,7 @@ async function finish(r) {
   if (r.transcript != null) h.append(make('p', `${level.listener || 'Meera'} heard: “${r.transcript}”`));
   if (r.note) h.append(make('p', r.note));
   for (const w of r.warnings || []) h.append(make('p', `Sarvam said: ${w}`));
-  $('#again').textContent = '';
+  $('#again').textContent = r.fault === 'you' ? "Your choice did not fit the scene. That is never counted against the voice." : r.fault === 'nobody' ? 'Our two judges were not sure, so we blame nobody.' : r.fault === 'voice' ? 'The voice did not do what it was told. The clip is saved for Sarvam.' : 'The voice did what it was told. The clip is saved as one that worked.';
   if (r.retesting) follow(r);
   show('result'); $('#result').focus({ preventScroll: true });
 }
@@ -254,7 +294,7 @@ function follow(r) {
     const best = Object.keys(d.names).map((k) => { const t = tried.filter((x) => x.kind === 'fix:' + k); return { name: d.names[k], clip: t.find((x) => !x.failed)?.id, n: t.length, ok: t.filter((x) => !x.failed).length }; }).filter((x) => x.ok).sort((a, b) => b.ok / b.n - a.ok / a.n)[0];
     $('#again').textContent = same.length < r.retesting && d.running ? `Was that bad luck or a real bug? Sending the same line again, ${same.length} of ${r.retesting}.`
       : !d.running && !bad ? (same.length ? `The same line was fine ${same.length} more times, so this was bad luck.` : 'This line could not be checked again.')
-      : `The same line went wrong again in ${bad} of ${same.length} tries. ` + (d.running ? 'Now looking for what fixes it.' : tried.length ? (best ? `What helped most: ${best.name}, right in ${best.ok} of ${best.n}.` : 'Nothing we tried fixed it.') + ' Saved in Findings.' : 'Saved in Findings.');
+      : `The same line went wrong again in ${bad} of ${same.length} tries. ` + (d.running ? 'Now looking for what fixes it.' : tried.length ? (best ? `What helped most: ${best.name}, right in ${best.ok} of ${best.n}.` : 'Nothing we tried fixed it.') + ' Saved in Insights.' : 'Saved in Insights.');
     if (!d.running) {
       clearInterval(poll);
       if (best && bad) { const b = make('button', 'Hear the version that worked'); b.type = 'button'; b.onclick = () => { if (busy) return; sound?.pause(); sound = new Audio(clip(`/api/chupke/retest/${best.clip}/audio`)); sound.play().catch(() => {}); }; $('#again').append(make('br'), b); }
@@ -272,10 +312,16 @@ function follow(r) {
   } catch (e) { console.error(e); $('#fail').hidden = false; $('#fail').textContent = 'The 3D scene needs WebGL, which this browser has switched off. You can still play with sound and the meter.'; }
   if (!setup.live) { $('#mode').value = 'practice'; $('#mode').options[0].disabled = true; $('#mode').options[0].text = 'Sarvam, needs a key'; }
   drawn = new Promise((ok) => { (function wait() { if (!world || world.renderer.info.render.frame > 1) { $('#loading').remove(); ok(); } else requestAnimationFrame(wait); })(); });
+  if (localStorage.getItem('chupke-lang')) $('#lang').value = localStorage.getItem('chupke-lang');
   voices();
   $('#desk').onsubmit = say;
   $('#mode').onchange = voices;
-  $('#lang').onchange = () => { chosen = false; voices(); deal(); sessionStorage.removeItem('chupke-normal'); };
+  $('#lang').onchange = () => { chosen = false; voices(); deal(); sessionStorage.removeItem('chupke-normal'); tongue(); };
+  const tongue = () => document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === $('#lang').value)); tongue();
+  document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { $('#lang').value = b.dataset.lang; localStorage.setItem('chupke-lang', b.dataset.lang); $('#lang').onchange(); }; });
+  $('#same').onclick = () => { const k = spoken().find((c) => c.style).style; spoken().forEach((c) => { c.style ??= k; }); draw(); $('#say').focus(); };
+  $('#ask').onclick = () => { $('#begin').textContent = 'Back to the game'; $('#help').showModal(); };
+  $('#help').onclose = () => localStorage.setItem('chupke-met', 1);
   $('#voice').onchange = () => { chosen = true; };
   $('#words').onclick = () => wording($('#script').hidden);
   $('#mic').onclick = act; $('#relearn').onclick = () => { sessionStorage.removeItem('chupke-normal'); $('#settings').open = false; act(); };
@@ -283,9 +329,12 @@ function follow(r) {
   document.addEventListener('click', (e) => document.querySelectorAll('#desk details[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('#desk details[open]').forEach((d) => { d.open = false; }); });
   $('#script').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); wording(false); $('#say').focus(); } };
-  $('#retry').onclick = () => { world?.setLevel(level.id); if (level.limit) world?.setPatrol(level.limit); last = null; edit(); $('#line .card')?.focus(); };
+  $('#retry').onclick = () => { world?.setLevel(level.id); if (level.limit) world?.setPatrol(level.limit); const again = last?.outcome === 'retry'; last = null; edit(); if (again) say(); else $('#line .card button')?.focus(); };
+  $('#change').onclick = () => { last = null; edit(); $('#line .card button')?.focus(); };
   $('#next').onclick = () => { last = null; open(setup.levels[(setup.levels.indexOf(level) + 1) % setup.levels.length]); };
   $('#replay').onclick = async () => { if (!last || busy) return; busy = true; const r = last; try { await perform(r, true); } catch (e) { $('#why').textContent = e.message; } finally { busy = false; $('#meter').hidden = true; if (last === r && r.retesting) follow(r); } };
   window.chupke = { get world() { return world; } };
-  open(setup.levels[0]);
+  open(setup.levels.find((x) => best[x.id] == null) || setup.levels[0]); // carry on where you stopped
+  tags();
+  if (!localStorage.getItem('chupke-met')) $('#help').showModal();
 })();
