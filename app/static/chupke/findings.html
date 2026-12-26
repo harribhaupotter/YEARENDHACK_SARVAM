@@ -9,6 +9,10 @@
 nav{display:flex;gap:16px;margin-right:auto}.bar h1{margin-right:12px}a{color:inherit}
 td,th{border-bottom:1px solid var(--line);padding:7px 14px 7px 0!important;text-align:left;vertical-align:top}table{border-collapse:collapse;border-spacing:0}td{font-variant-numeric:tabular-nums}
 td small{display:block;color:var(--mute)}.ear button{padding:10px 18px}.item p{margin:4px 0}.item h3{margin:0 0 4px;font-size:1rem}
+#answers{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));align-items:start}
+#answers article{border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;gap:10px}#answers h3{margin:0;font-size:1.08rem}#answers p{margin:0}
+.vs{display:grid;grid-template-columns:minmax(120px,1fr) 1.2fr auto;gap:6px 12px;align-items:center;font-variant-numeric:tabular-nums}.vs i{display:block;height:12px;border-radius:3px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}.vs i b{display:block;height:100%;background:var(--focus);border-radius:3px}
+#answers .no{opacity:.85}details{margin:18px 0}details>summary{cursor:pointer;font-weight:600;font-size:1.05rem}
 progress{width:220px;accent-color:var(--focus)}
 </style>
 </head>
@@ -20,17 +24,26 @@ progress{width:220px;accent-color:var(--focus)}
 <div class="stats" id="stats"></div>
 <p id="error" class="bad" role="alert"></p>
 
-<h2>How far to trust this</h2><p id="trust"></p>
+<h2>What we found</h2><p>Each question compares two lines that differ in one way, on every voice. Bars show how often the line came out as asked.</p>
+<div id="answers"></div>
+<div class="fields" style="margin-top:16px"><button id="ask"></button><progress id="bar" hidden></progress><span id="runnote" class="note" role="status"></span></div>
+
+<div id="cure" hidden><h2>What makes a slip go away</h2><p id="curenote"></p><div class="scroll" id="cures"></div></div>
+
+<h2>Lines that go wrong</h2><p>Found in play and in the fixed test. The ones that failed again most often come first.</p><div id="bugs"></div>
+
+<h2>How far to trust this</h2><p id="people"></p><p id="trust"></p>
 <section class="panel ear"><p><b>Blind listening check.</b> Hear one sentence or one sound and say what it is. You are not told what the computer decided. About 100 answers give Sarvam a number they can rely on.</p>
   <div class="fields"><button id="hear" class="primary">Play a sentence</button><button data-ear="whisper">Whisper</button><button data-ear="normal">Normal</button><button data-ear="shout">Shout</button><button data-ear="laugh" hidden>Laugh</button><button data-ear="cry" hidden>Cry</button><button data-ear="sigh" hidden>Sigh</button><button data-ear="cough" hidden>Cough</button><button data-ear="mixed">Mixed</button></div><p class="note" id="earnote" role="status"></p></section>
 
-<h2>Fixed test</h2><p>Every voice says the same eight lines, so voices can be compared fairly. Lines typed by players are only used to find new problems.</p>
-<div class="fields"><label class="note">Takes of each line <input id="takes" type="number" min="1" max="10" value="2" style="width:70px"></label><button id="run"></button><progress id="bar" hidden></progress><span id="runnote" class="note" role="status"></span></div>
+<details><summary>Every voice, in numbers</summary>
+<p>Every voice says the same eight lines, so voices can be compared fairly. Lines typed by players are only used to find new problems.</p>
+<div class="fields"><label class="note">Takes of each line <input id="takes" type="number" min="1" max="10" value="2" style="width:70px"></label><button id="run"></button></div>
 <div class="scroll" id="voices"></div><div class="scroll" id="lines"></div>
 <div id="noise" hidden><h2>Laughs, cries, sighs and coughs</h2><p id="noisetrust"></p><div class="scroll" id="noises"></div></div>
 <div id="fade" hidden><h2>Does the whisper fade?</h2><p>The same five sentences, all meant to be whispered. Each column counts the clips where that sentence was still a whisper.</p><div class="scroll" id="order"></div></div>
 
-<h2>Possible bugs</h2><p>Each time the voice missed what was asked, the identical request was sent five more times. The most repeatable come first.</p><div id="bugs"></div>
+</details>
 <h2>Tags players tried that do not exist</h2><div id="wishes"></div>
 </main>
 <script type="module">
@@ -48,12 +61,32 @@ function rate(r) { const td = make('td', r.n ? `${r.k} of ${r.n}` : '–'); if (
 function table(head, rows) { const t = make('table'), h = make('tr'); head.forEach((x) => h.append(make('th', x))); t.append(h); rows.forEach((r) => { const tr = make('tr'); r.forEach((c) => tr.append(c instanceof Node ? c : make('td', c))); t.append(tr); }); return t; }
 const voice = (v, l) => { const td = make('td', v); td.append(make('small', l)); return td; };
 
+const once = (n) => n >= 0.5 ? 'This is what luck looks like.' : `Luck alone would do this about once in ${Math.max(2, Math.round(1 / n)).toLocaleString('en')} tries.`;
+function answer(a) {
+  const e = make('article', null, a.verdict); e.append(make('h3', a.ask), make('p', a.text));
+  if (a.verdict === 'none') return e;
+  const vs = make('div', null, 'vs');
+  for (const x of [a.a, a.b]) { const bar = make('i'), fill = make('b'); fill.style.width = `${100 * x.k / Math.max(1, x.n)}%`; bar.append(fill); vs.append(make('span', x.name), bar, make('span', `${x.k} of ${x.n}`)); }
+  e.append(vs);
+  if (a.tip) { const p = make('p'); p.append(make('b', 'What to do: '), a.tip); e.append(p); }
+  const row = make('div', null, 'fields');
+  for (const [id, name] of [[a.listen.bad, 'Hear it go wrong'], [a.listen.good, 'Hear it go right']]) if (id && a.verdict !== 'no') { const b = make('button', name); b.onclick = () => { player?.pause(); player = new Audio(`/api/chupke/turn/${id}/audio`); player.play().catch(fail); }; row.append(b); }
+  if (row.children.length) e.append(row);
+  e.append(make('p', `Worse on ${a.worse_in} of ${a.voices} voices. ${once(a.luck)}${a.unsure ? ` Left out as too close to call: ${a.unsure}.` : ''}`, 'note'));
+  return e;
+}
+
 async function load() {
   const r = await api('/report?mode=' + mode());
   $('#mock').hidden = mode() === 'sarvam'; $('#save').href = '/api/chupke/report.md?mode=' + mode();
-  $('#stats').replaceChildren(...[[r.totals.turns, 'lines played'], [r.totals.voice_slips, 'voice slips'], [r.totals.player_mistakes, 'player mistakes'], [r.totals.unclear, 'too close to call'], [r.totals.fixed, 'fixed test clips']].map(([n, x]) => { const d = make('div', x); d.prepend(make('b', n)); return d; }));
+  $('#stats').replaceChildren(...[[r.totals.turns, 'lines played'], [r.totals.voice_slips, 'voice slips'], [r.totals.player_mistakes, 'player mistakes'], [r.totals.unclear, 'too close to call'], [r.totals.study + r.totals.fixed, 'test clips']].map(([n, x]) => { const d = make('div', x); d.prepend(make('b', n)); return d; }));
+  $('#answers').replaceChildren(...r.answers.map(answer));
+  $('#cure').hidden = !r.cures.length;
+  $('#curenote').textContent = `After a line fails twice more, the game changes one thing at a time. Sending the identical line again was right in ${r.uncured.k} of ${r.uncured.n}.`;
+  $('#cures').replaceChildren(table(['One change', 'Right after it', 'Lines tried on'], r.cures.map((c) => [c.name[0].toUpperCase() + c.name.slice(1), rate(c), c.slips])));
+  $('#people').textContent = `A whisper is only called missing when two separate judges agree. On recordings of human actors, the second judge heard ${r.people.whisper[0]} of ${r.people.whisper[1]} whispers, and took ${r.people.other[0]} of ${r.people.other[1]} other clips for one.`;
   const d = r.detector, right = d.clip.reduce((a, row, i) => a + row[i], 0);
-  $('#trust').textContent = `The listener matched the requested style on ${right} of ${d.clips} public Sarvam clips, always on voices it had not learned from. It heard ${d.clip[1][2]} normal, angry or happy clips as shouts, and only ${d.clip[2].reduce((a, b) => a + b)} shout clips were available. ` +
+  $('#trust').textContent = `The first judge matched the requested style on ${right} of ${d.clips} public Sarvam clips, always on voices it had not learned from. It heard ${d.clip[1][2]} normal, angry or happy clips as shouts, and only ${d.clip[2].reduce((a, b) => a + b)} shout clips were available. ` +
     (r.ears.n ? `Your team agreed with it on ${r.ears.k} of ${r.ears.n} sentences (likely ${pc(r.ears.range[0])} to ${pc(r.ears.range[1])}).` : 'Nobody on your team has checked it by ear yet.');
   $('#voices').replaceChildren(r.voices.length ? table(['Voice', 'Whispered when asked', 'Shouted when asked', ...r.lasts_at.map((s, i) => i ? `${s} s` : `Still whispering after ${s} s`)], r.voices.map((v) => [voice(v.voice, v.lang), rate(v.whisper), rate(v.shout), ...v.lasts.map(pc)])) : make('p', 'Run the fixed test to compare voices.'));
   $('#lines').replaceChildren(...(r.voices.length ? [table(['Line', 'Style as asked', 'Key words heard'], r.lines.map((x) => [x.name, rate(x.style), rate(x.words)]))] : []));
@@ -67,22 +100,29 @@ async function load() {
   $('#bugs').replaceChildren(...(r.bugs.length ? r.bugs.map((b) => {
     const a = make('article', null, 'item'); a.append(make('h3', b.detail));
     a.append(make('p', (b.retests ? `Went wrong again in ${b.repeats} of ${b.retests} retests.` : 'Not retested.') + ` Likely cause: ${b.cause}.`));
+    if (b.also) a.append(make('p', `The same line also went wrong on ${b.also} other voice${b.also > 1 ? 's' : ''}.`));
     a.append(make('pre', b.text, 'in')); const s = make('audio'); s.controls = true; s.preload = 'none'; s.src = `/api/chupke/turn/${b.id}/audio`; a.append(s);
     a.append(make('p', `${b.voice}, ${b.lang}, speed ${b.pace}. Heard: ${b.transcript ?? 'not transcribed'}. Request ${b.request_id}. ${b.warnings?.length ? 'Warnings: ' + b.warnings.join('; ') : 'No warnings from the API.'}`, 'note')); return a;
   }) : [make('p', 'None yet. Play a few scenes, or run the fixed test.')]));
   $('#wishes').replaceChildren(r.wishes.length ? table(['Tag', 'Times tried'], r.wishes.map((w) => [w.tag, w.n])) : make('p', 'None yet.'));
   const f = r.fixed; $('#bar').hidden = !f.running; if (f.total) { $('#bar').max = f.total; $('#bar').value = f.done; }
-  $('#run').disabled = f.running; $('#runnote').textContent = f.running ? `${f.done} of ${f.total} clips` : f.error || '';
+  $('#run').disabled = $('#ask').disabled = f.running; $('#runnote').textContent = f.running ? `${f.done} of ${f.total} clips` : f.error || '';
   clearTimeout(timer); if (f.running) timer = setTimeout(() => load().catch(fail), 2500);
+}
+let plan = null;
+async function askCost() {
+  let takes = 2; do { plan = { takes, ...await api(`/study?mode=${mode()}&takes=${takes}`) }; takes++; } while (!plan.clips && takes < 10); // all done: offer one more take
+  $('#ask').textContent = `Ask again with ${plan.clips} more clips` + (mode() === 'sarvam' ? `, about ${plan.credits.toFixed(1)} credits` : ', free');
 }
 async function cost() {
   const n = +$('#takes').value; if (!(n >= 1 && n <= 10)) return;
   price = await api(`/fixed?mode=${mode()}&takes=${n}`);
   $('#run').textContent = `Run ${price.clips} clips` + (mode() === 'sarvam' ? `, about ${price.credits.toFixed(1)} credits` : ', free');
 }
-const all = () => Promise.all([load(), cost()]).then(() => { $('#error').textContent = ''; }).catch(fail);
+const all = () => Promise.all([load(), cost(), askCost()]).then(() => { $('#error').textContent = ''; }).catch(fail);
 $('#mode').onchange = () => { ear = null; all(); }; $('#takes').oninput = () => cost().catch(fail);
 $('#run').onclick = async () => { try { $('#run').disabled = true; await api('/fixed', { mode: mode(), langs: ['hindi', 'english'], takes: +$('#takes').value, credits: price.credits }); await load(); } catch (e) { fail(e); $('#run').disabled = false; } };
+$('#ask').onclick = async () => { try { $('#ask').disabled = true; await api('/study', { mode: mode(), takes: plan.takes, credits: plan.credits }); await load(); } catch (e) { fail(e); $('#ask').disabled = false; } };
 const keys = document.querySelectorAll('[data-ear]'), lock = (x) => keys.forEach((b) => { b.disabled = x; }); lock(true);
 async function hear() {
   try {

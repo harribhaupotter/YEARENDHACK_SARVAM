@@ -28,30 +28,36 @@
 <main>
   <form id="desk">
     <div id="brief"><h2></h2><p></p></div>
-    <label for="script" class="sr">What do you say?</label>
-    <textarea id="script" rows="2" maxlength="500" spellcheck="false"></textarea>
+    <div id="line" role="group" aria-label="What Mithu will say. Choose a sentence to change how he says it."></div>
+    <textarea id="script" rows="2" maxlength="450" spellcheck="false" aria-label="The words Mithu will say" hidden></textarea>
     <div id="tips" role="alert"></div>
     <div class="row">
-      <div class="group" role="group" aria-label="How to say this sentence">
-        <button type="button" data-tag="whisper">Whisper</button><button type="button" data-tag="shout">Shout</button><button type="button" data-tag="">Normal</button>
-      </div>
-      <div class="group" role="group" aria-label="Add a sound where the cursor is">
-        <button type="button" data-sound="LAUGH">Laugh</button><button type="button" data-sound="COUGH">Cough</button><button type="button" data-sound="CRY">Cry</button><button type="button" data-sound="SIGH">Sigh</button>
-      </div>
-      <label>Language <select id="lang"><option value="hindi">हिन्दी</option><option value="english">English</option></select></label>
-      <label>Voice <select id="voice"></select></label>
-      <label>Speed <select id="pace"><option value="0.8">Slow</option><option value="1" selected>Normal</option><option value="1.2">Quick</option><option value="1.5">Fast</option></select></label>
-      <label>Voice service <select id="mode"><option value="sarvam">Sarvam, live</option><option value="practice">Practice, free</option></select></label>
-      <button id="say" class="go">Say it</button>
+      <button type="button" id="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span>Act it out</span></button>
+      <button type="button" id="words">Change the words</button>
+      <label id="speed" hidden>Speed <select id="pace"><option value="0.8">Slow</option><option value="1" selected>Normal</option><option value="1.2">Quick</option><option value="1.5">Fast</option></select></label>
+      <details id="settings"><summary>Settings</summary><div>
+        <label>Language <select id="lang"><option value="hindi">हिन्दी</option><option value="english">English</option></select></label>
+        <label>Mithu's voice <select id="voice"></select></label>
+        <label>Voice service <select id="mode"><option value="sarvam">Sarvam, live</option><option value="practice">Practice, free</option></select></label>
+        <button type="button" id="relearn">Teach Mithu my normal voice again</button>
+      </div></details>
+      <button id="say" class="go">Send Mithu</button>
     </div>
   </form>
+
+  <section id="booth" hidden aria-live="polite">
+    <h2></h2><p id="cue"></p><blockquote id="read"></blockquote>
+    <div class="row"><div id="vu" aria-hidden="true"><i></i></div><button type="button" id="done" class="go">I'm done</button><button type="button" id="cancel">Cancel</button></div>
+    <small id="keep"></small>
+  </section>
 
   <section id="play" hidden><ol id="lines"></ol><div id="strip" aria-hidden="true"><i></i></div></section>
 
   <section id="result" hidden tabindex="-1">
-    <div class="verdict"><h2></h2><p id="why"></p><p id="again" role="status"></p>
+    <div class="verdict"><h2></h2><p id="why"></p>
       <div class="row"><button id="retry" class="go">Try again</button><button id="next">Next scene</button><button id="replay">Hear it again</button></div></div>
-    <div class="cards"><section id="you"></section><section id="them"></section><section id="heard"></section></div>
+    <div><ul id="heard"></ul><p id="again" role="status"></p>
+      <details id="scores"><summary></summary><div class="cards"><section id="you"></section><section id="them"></section></div><div id="notes"></div></details></div>
   </section>
 </main>
 <p id="fail" hidden></p>

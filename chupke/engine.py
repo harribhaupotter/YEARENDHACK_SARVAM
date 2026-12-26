@@ -2,12 +2,13 @@
 import asyncio
 import hashlib
 import json
+import random
 import uuid
 
 import httpx
 
 import config
-from chupke import levels, listen, practice, sounds
+from chupke import act, levels, listen, practice, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import Budget, BudgetExceeded
@@ -15,6 +16,8 @@ from runner.clients import SarvamTTS, retry_after
 from runner.suites import CODES
 
 RETESTS = 5
+FIX_TAKES = 3
+FIXES = dict(each="a tag on every sentence", slow="a slower voice", alone="that part sent on its own")
 CAST = {
     "sarvam": {
         "hindi": {"roopa_hi_narration": "Roopa, storyteller", "simran_hi_latenight": "Simran, late-night radio", "ratan_hi_latenight": "Ratan, late-night radio",
@@ -59,7 +62,7 @@ class Studio:
     def __init__(self):
         self.tts = self.http = None
         self.player, self.quiet = asyncio.Semaphore(3), asyncio.Semaphore(1)  # retests never use the player's places
-        self.locks, self.bases, self.jobs = {}, {}, set()
+        self.locks, self.bases, self.jobs, self.checking = {}, {}, set(), set()
         self.fixed = dict(running=False, done=0, total=0, error=None)
 
     def _open(self):
@@ -78,7 +81,10 @@ class Studio:
 
     @staticmethod
     def budget(con):
-        return Budget(con, "chupke", "live", config.CHUPKE_CREDITS)
+        try:
+            return Budget(con, "chupke", "live", config.CHUPKE_CREDITS)
+        except SystemExit as e:  # meant for the command line. Here it would stop the whole server
+            raise Problem(str(e)) from None
 
     async def speak(self, con, mode, payload, parts, take, slip=practice.SLIP):
         if mode == "practice":
@@ -152,10 +158,43 @@ class Studio:
                 found = r.marks["sounds"]  # the practice voice knows what it did: only real clips need a detector
             elif heard[1]:
                 found = await asyncio.to_thread(sounds.find, samples, rate, heard[1])
-        result = await asyncio.to_thread(levels.judge, level, script, code, moments, seconds, heard[0], heard[1], attempt, found)
+        x = listen.resample(samples, rate)
+        breath = None if mode == "practice" else lambda a, b: sounds.breath(x, a, b)
+        result = await asyncio.to_thread(levels.judge, level, script, code, moments, seconds, heard[0], heard[1], attempt, found, breath)
         moments = levels.with_sounds(moments, found, show=True)
         result["note"] = note
         return dict(payload=payload, res=r, seconds=seconds, moments=moments, transcript=heard[0], result=result)
+
+    async def keep(self, con, mode, level, script, code, voice, lang, pace, attempt, source, gate=None, name=None):
+        """Make one clip, judge it and save it."""
+        tid = uuid.uuid4().hex[:12]
+        t = await self.take(con, mode, level, script, code, voice, lang, pace, tid, attempt, gate)
+        path = config.DATA / "chupke" / "clips" / f"{tid}.wav"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(t["res"].audio)
+        r = t["result"]
+        store.insert(con, "chupke_turns", dict(
+            id=tid, mode=mode, source=source, model=t["payload"]["model"], level=name or level["id"], lang=lang, voice=voice, code=code, attempt=attempt,
+            payload_json=store.dumps(t["payload"]), request_id=t["res"].request_id, warnings_json=store.dumps(t["res"].warnings),
+            audio_path=str(path.relative_to(config.DATA)), duration_s=t["seconds"], total_ms=t["res"].total_ms, transcript=t["transcript"],
+            moments_json=store.dumps(t["moments"]), result_json=store.dumps(r), outcome=r["outcome"], fault=r["fault"], kind=r["kind"]))
+        return tid, t
+
+    async def perform(self, wav, base, lang, lines, wanted):
+        """The player's own performance as cards. The recording is not saved."""
+        samples, rate = audio.read_wav(wav)
+        if base is None:
+            return dict(base=await asyncio.to_thread(act.normal, samples, rate))
+        con = db()
+        try:
+            transcript, words = await self.transcribe(con, "sarvam", wav, len(samples) / rate, lang, None)
+        except RuntimeError as e:
+            raise Problem(f"Your line could not be written down: {e}")
+        finally:
+            con.close()
+        if not words:
+            raise Problem("We could not hear any words. Move closer to the microphone and try again.")
+        return dict(cards=await asyncio.to_thread(act.direction, samples, rate, base, lines, transcript, words, wanted), heard=transcript)
 
     async def turn(self, mode, level_id, script, code, voice, lang, pace, attempt, source="game", retest=True, gate=None):
         level, con = levels.BY_ID[level_id], db()
@@ -165,18 +204,10 @@ class Studio:
                 store.insert(con, "chupke_wishes", dict(mode=mode, tag=tag, lang=lang, level=level_id))
             if tip:
                 return dict(outcome="edit", tips=tip)
-            tid = uuid.uuid4().hex[:12]
-            t = await self.take(con, mode, level, script, code, voice, lang, pace, tid, attempt, gate)
-            path = config.DATA / "chupke" / "clips" / f"{tid}.wav"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(t["res"].audio)
+            tid, t = await self.keep(con, mode, level, script, code, voice, lang, pace, attempt, source, gate)
             r = t["result"]
-            store.insert(con, "chupke_turns", dict(
-                id=tid, mode=mode, source=source, model=t["payload"]["model"], level=level_id, lang=lang, voice=voice, code=code, attempt=attempt,
-                payload_json=store.dumps(t["payload"]), request_id=t["res"].request_id, warnings_json=store.dumps(t["res"].warnings),
-                audio_path=str(path.relative_to(config.DATA)), duration_s=t["seconds"], total_ms=t["res"].total_ms, transcript=t["transcript"],
-                moments_json=store.dumps(t["moments"]), result_json=store.dumps(r), outcome=r["outcome"], fault=r["fault"], kind=r["kind"]))
             if r["fault"] == "voice" and retest:
+                self.checking.add(tid)
                 self.background(self.again(tid))
             return r | dict(id=tid, duration=round(t["seconds"], 2), moments=levels.as_heard(r["parts"], t["moments"]), transcript=t["transcript"], warnings=t["res"].warnings,
                             retesting=RETESTS if r["fault"] == "voice" and retest else 0)
@@ -212,8 +243,55 @@ class Studio:
                     failed = None if any(p["ok"] is None for p in r["parts"]) else any(p["ok"] is False for p in r["parts"])
                 store.insert(con, "chupke_retests", dict(turn_id=tid, kind=kind, failed=None if failed is None else int(failed), detail=r["detail"],
                                                         request_id=t["res"].request_id, audio_path=str(path.relative_to(config.DATA)), transcript=t["transcript"]))
+            await self.find_fix(con, tid, row, level)
         except BudgetExceeded:
             pass  # the report shows how many retests were done
+        finally:
+            self.checking.discard(tid)
+            con.close()
+
+    async def find_fix(self, con, tid, row, level):
+        """The problem repeats. Change one thing at a time and see what makes it go away."""
+        bad = con.execute("SELECT COALESCE(SUM(failed),0) FROM chupke_retests WHERE turn_id=? AND kind='same'", [tid]).fetchone()[0]
+        if bad < 2 or row["kind"] not in ("style", "sound"):
+            return
+        for fix, (script, pace) in fixes(row).items():
+            for n in range(FIX_TAKES):
+                try:
+                    t = await self.take(con, row["mode"], studies.LEVEL, script, None, row["voice"], row["lang"], pace, f"{tid}-{fix}-{n}", gate=self.quiet)
+                except (Problem, ValueError) as e:
+                    store.insert(con, "chupke_retests", dict(turn_id=tid, kind=f"fix:{fix}", failed=None, detail=str(e)))
+                    continue
+                r = t["result"]
+                ok = [p["ok"] for p in r["parts"]] if row["kind"] == "style" else [{"ok": True, "unclear": None}.get(s["status"], False) for s in r["sounds"]]
+                failed = 1 if False in ok else None if None in ok or not ok else 0
+                store.insert(con, "chupke_retests", dict(turn_id=tid, kind=f"fix:{fix}", failed=failed, detail=script, request_id=t["res"].request_id, transcript=t["transcript"]))
+
+    def study_jobs(self, mode, takes):
+        """What is still missing for `takes` clips of every arm on every voice. A second run only fills the gaps."""
+        con = db()
+        try:
+            have = {tuple(r)[:3]: r[3] for r in con.execute(
+                "SELECT level, lang, voice, COUNT(*) FROM chupke_turns WHERE source='study' AND mode=? GROUP BY 1,2,3", [mode])}
+        finally:
+            con.close()
+        return [(arm, lang, v) for arm in studies.ARMS for lang in ("hindi", "english") for v in CAST[mode][lang] for _ in range(takes - have.get((arm, lang, v), 0))]
+
+    async def run_studies(self, mode, takes):
+        """Arms are mixed, so a slow minute at Sarvam cannot favour one of them."""
+        jobs = self.study_jobs(mode, takes)
+        random.shuffle(jobs)
+        await self.many(jobs, lambda con, arm, lang, v: self.keep(con, mode, studies.LEVEL, studies.ARMS[arm][lang], None, v, lang, 1.0, 1, "study", name=arm))
+
+    def study_cost(self, mode, takes):
+        """(clips, credits)"""
+        jobs = self.study_jobs(mode, takes)
+        if mode == "practice":
+            return len(jobs), 0.0
+        con = db()
+        try:
+            b = self.budget(con)
+            return len(jobs), round(sum(b.tts_cost(n := len(studies.ARMS[arm][lang])) + b.asr_cost(n / 9) for arm, lang, _ in jobs), 2)
         finally:
             con.close()
 
@@ -233,22 +311,50 @@ class Studio:
 
     async def run_fixed(self, mode, langs, takes):
         jobs = [(lang, v, f) for _ in range(takes) for lang in langs for v in CAST[mode][lang] for f in FIXED]
+        await self.many(jobs, lambda con, lang, v, f: self.keep(con, mode, levels.BY_ID[f["level"]], f[lang], f.get("code"), v, lang, 1.0, 1, "fixed"))
+
+    async def many(self, jobs, work):
+        """Runs many clips and stops at the first problem that would hit them all."""
         self.fixed = dict(running=True, done=0, total=len(jobs), error=None)
 
-        async def one(lang, voice, f):
+        async def one(job):
             if self.fixed["error"]:
                 return
+            con = db()
             try:
-                await self.turn(mode, f["level"], f[lang], f.get("code"), voice, lang, 1.0, 1, source="fixed", retest=False)
+                await work(con, *job)
             except BudgetExceeded as e:
                 self.fixed["error"] = f"Stopped by the credit limit: {e}"
             except (Problem, ValueError) as e:
                 self.fixed["error"] = str(e)
+            finally:
+                con.close()
             self.fixed["done"] += 1
         try:
-            await asyncio.gather(*(one(*j) for j in jobs))
+            await asyncio.gather(*(one(j) for j in jobs))
         finally:
             self.fixed["running"] = False
+
+
+def fixes(row):
+    """{fix: (script, pace)}, each one change away from the line that failed."""
+    script, pace, parts = row["payload"]["text"], row["payload"]["pace"], row["result"]["parts"]
+    out = {"slow": (script, round(max(0.5, pace * 0.8), 2))}
+    if row["kind"] == "style":
+        bad = next((p for p in parts if p["ok"] is False), None)
+        tag = lambda p: p["text"] if p["asked"] == "normal" else f"<{p['asked']}>{p['text']}"
+        if bad and len(parts) > 1:
+            out["alone"] = (tag(bad), pace)
+        if len(parts) > 1 and not levels.sounds(script) and len({p["asked"] for p in parts}) == 1 and parts[0]["asked"] != "normal":
+            each = " ".join(map(tag, parts))
+            if each != script:
+                out["each"] = (each, pace)
+    else:
+        s = next((s for s in row["result"]["sounds"] if s["status"] not in ("ok", "unclear")), None)
+        if s and len(parts) > 1:
+            near = parts[min(s["pos"], len(parts) - 1)]
+            out["alone"] = (f"[{s['kind'].upper()}] {near['text']}", pace)
+    return out
 
 
 def why(r):

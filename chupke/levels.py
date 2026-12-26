@@ -15,7 +15,7 @@ import re
 from difflib import SequenceMatcher
 
 from chupke import listen
-from chupke.sounds import ACCUSE, SURE as SOUND_SURE
+from chupke.sounds import ACCUSE, BREATH, SURE as SOUND_SURE
 from evaluator import text as T
 from runner.suites import EMOTIONS, SOUNDS
 
@@ -26,50 +26,50 @@ DOOR = ["door", "दरवाज़*", "दरवाज*", "डोर", "gate", 
 
 LEVELS = [
     dict(id="sleeping", title="Sleeping guard", par=8, sentences=1, guards=[0.5],
-         brief="A guard is dozing right beside you. Tell Meera to take the left door, without waking him.",
-         tip="He sleeps through a whisper. Your normal voice wakes him.",
+         brief="A guard is dozing right beside Meera. Send Mithu to tell her: take the left door.",
+         tip="The guard sleeps through a whisper. A normal voice wakes him.",
          facts=[dict(name="left", accept=["left", "बाएँ", "बाएं", "बायें", "बाईं", "बाई", "बायीं", "बाँए", "लेफ्ट"]), dict(name="door", accept=DOOR)],
          starters=dict(hindi="मीरा, बाएँ दरवाज़े से जाओ।", english="Meera, take the left door."), tests="Does the voice whisper at all?"),
     dict(id="corridor", title="Long gallery", par=26, sentences=4, guards=[0.25, 0.55, 0.85],
-         brief="Three guards sleep along the gallery. Talk Meera through it as you walk: the key is under the lamp, near the stairs.",
-         tip="At least four sentences. A voice can forget it is whispering, so think about where you put your tags.",
+         brief="Three guards sleep along the gallery. Mithu must tell Meera, all the way through: the key is under the lamp, near the stairs.",
+         tip="Every sentence has to be quiet. Mithu can forget he is whispering, and shorter lines are safer.",
          facts=[dict(name="key", accept=["key", "चाबी", "चाभी"]), dict(name="lamp", accept=["lamp", "दीया", "दीये", "दिया", "दिये", "दीपक", "लैंप", "लैम्प", "लालटेन", "चिराग*"]),
                 dict(name="stairs", accept=["stairs", "stair", "staircase", "steps", "सीढ़*", "सीढ*", "ज़ीने", "जीने"])],
          starters=dict(hindi="धीरे चलो, मीरा। तीनों पहरेदार सो रहे हैं। चाबी दीये के नीचे रखी है। दीया सीढ़ियों के पास है।",
                        english="Walk slowly, Meera. All three guards are asleep. The key is under the lamp. The lamp is near the stairs."),
          tests="How long does a whisper last?"),
     dict(id="distraction", title="Distraction", par=10, sentences=2, guards=[0.2, 0.75],
-         brief="One guard is awake at the gate. Shout to lure him away, then creep past the sleeping one and whisper to Meera: the gate is clear.",
-         tip="Shout first, from far away. Then whisper.",
+         brief="One guard is awake at the gate, and one sleeps next to Meera. Have Mithu lure the first one away, then tell Meera: the gate is clear.",
+         tip="First a shout, from far away. Then a whisper.",
          facts=[dict(name="gate", accept=DOOR)],
          starters=dict(hindi="अरे, उधर कौन है! मीरा, दरवाज़ा खाली है।", english="Hey, who is over there! Meera, the gate is clear."),
          tests="Can the voice switch from a shout to a whisper?"),
     dict(id="code", title="Secret code", par=9, sentences=1, guards=[0.5],
-         brief="Meera is at the treasure lock. Whisper her the four digits. She turns the wheels to exactly what she hears.",
-         tip="Wrong digits, no treasure. Spacing the digits can help.",
+         brief="Meera is at the treasure lock, next to a sleeping guard. Mithu brings her the four digits, and she turns the wheels to exactly what she hears.",
+         tip="Keep it quiet. Wrong digits, no treasure.",
          facts=[], starters=dict(hindi="मीरा, कोड है {code}।", english="Meera, the code is {code}."), tests="Do numbers survive a whisper?"),
     dict(id="time", title="Running out of time", par=8, sentences=1, guards=[0.9], limit=4.0,
-         brief="The patrol is back in four seconds. Whisper Meera to hide behind the pillar before he turns the corner.",
-         tip="Every word costs time. You can also speed the voice up.",
+         brief="The patrol is back in four seconds. Mithu must quietly tell Meera to hide behind the pillar before then.",
+         tip="Every word costs time. Cut some, or make Mithu speak faster.",
          facts=[dict(name="hide", accept=["hide", "छुप*", "छिप*"]), dict(name="pillar", accept=["pillar", "column", "खंभ*", "खम्भ*", "खंब*", "पिलर", "स्तंभ"])],
          starters=dict(hindi="मीरा, जल्दी से खंभे के पीछे छुप जाओ।", english="Meera, quickly, hide behind the pillar."), tests="Do words survive when the voice hurries?"),
     dict(id="signal", title="The signal", listener="The guard", par=14, sentences=2, guards=[0.5], need="normal",
-         brief="You are disguised, chatting with a guard. Get him to look at the moon, cough so Meera knows to run, then keep talking to cover her steps.",
-         tip="Moon first, then the cough, then at least one more sentence. Speak normally: he is wide awake.",
+         brief="Mithu is chatting with a guard who is wide awake. Get the guard to look at the moon, then cough: that is Meera's signal to run. Keep talking to cover her steps.",
+         tip="The moon, then the cough, then one more sentence. A normal voice is fine here.",
          facts=[dict(name="moon", accept=["moon", "moonlight", "चाँद*", "चांद*", "चन्द्र*", "चंद्र*"])],
          sounds=[dict(kind="cough", place="after", fact="moon", cue="go")], look="moon",
          starters=dict(hindi="भाई, ज़रा चाँद तो देखो। आज कितनी सुंदर रात है।", english="Brother, look at the moon. What a beautiful night it is."),
          tests="Does the cough come exactly where it was written?"),
     dict(id="party", title="The nobleman's joke", listener="The nobleman", par=14, sentences=2, guards=[0.5], need="normal",
-         brief="You slipped in among the guests, and the nobleman has just told a joke. Laugh first, then praise his story and say you will bring sweets.",
-         tip="A guest who does not laugh looks like a thief. After the laugh, speak normally.",
+         brief="The nobleman has just told his parrot a joke. Mithu must laugh first, then praise the story and promise sweets, so nobody looks at Meera.",
+         tip="The laugh comes first. After it, a normal voice.",
          facts=[dict(name="story", accept=["story", "tale", "कहानी", "क़िस्सा", "किस्सा", "क़िस्से", "किस्से", "दास्तान"]), dict(name="sweets", accept=["sweets", "sweet", "मिठाई*", "मिठाइ*"])],
          sounds=[dict(kind="laugh", place="first", cue="amused")],
          starters=dict(hindi="महाराज, क्या मज़ेदार कहानी है। मैं अभी मिठाई लेकर आता हूँ।", english="My lord, what a funny story. I will bring some sweets."),
          tests="Is the laugh a laugh, and does the voice return to normal after it?"),
     dict(id="ghost", title="The fake ghost", listener="The guard", par=12, sentences=2, guards=[0.5], need=None,  # a ghost may speak as it likes
-         brief="A guard blocks the dark gallery, and he is afraid of ghosts. Cry first, tell him to leave this place, and sigh before you finish.",
-         tip="A cry at the start and a sigh after your first sentence. Whisper too if you dare: voices often forget it after a cry.",
+         brief="A guard blocks the dark gallery, and he is afraid of ghosts. Hidden in the dark, Mithu plays one: he cries, tells the guard to leave this place, and sighs.",
+         tip="A cry at the start, a sigh after the first sentence. Whispering is optional, and very hard: in our tests no voice managed it after a cry.",
          facts=[dict(name="leave", accept=["leave", "go away", "go back", "चले", "चला", "छोड़*", "निकल*", "भाग*", "लौट*"])],
          sounds=[dict(kind="cry", place="first", cue="shiver", near=("cry", "sigh")), dict(kind="sigh", place="later", cue="shiver", near=("cry", "sigh"))],
          starters=dict(hindi="यहाँ से चले जाओ। यह मेरी हवेली है।", english="Leave this place. This house is mine."),
@@ -134,7 +134,7 @@ def preflight(level, script, code):
     parts, unknown = read(script)
     said, out = T.words(plain(script)), []
     if unknown:
-        out.append(f"The voice does not know {', '.join(sorted(set(unknown)))} and might read it aloud. Use the buttons under your line. We noted your wish for it.")
+        out.append(f"The voice does not know {', '.join(sorted(set(unknown)))} and Mithu might read it aloud. Tap a card to change how it is said. We noted your wish for it.")
     missing = [f["name"] for f in facts(level, code) if not has(said, f["accept"])]
     if missing:
         out.append(f"{level.get('listener', 'Meera')} still needs to hear: {', '.join(missing)}.")
@@ -222,7 +222,8 @@ def as_heard(parts, moments):
     return out
 
 
-def check_parts(parts, where, moments):
+def check_parts(parts, where, moments, breath=None):
+    """breath(start, end) is the second judge. When it disagrees that a voice slipped, the answer is "unclear"."""
     out = []
     for p, (a, b) in zip(parts, where):
         room = EDGE_S if b - a > 4 * EDGE_S else 0
@@ -233,6 +234,11 @@ def check_parts(parts, where, moments):
         if p["state"] == "whisper" and heard != "unclear":
             broke = breaks(ms, "whisper")
             heard, at = (broke[1], broke[0]) if broke else ("whisper", a)
+        second = breath(a, b) if breath and heard != p["state"] and "whisper" in (heard, p["state"]) and heard != "unclear" else None
+        if second is not None and (second > BREATH) == (p["state"] == "whisper"):
+            heard = "unclear"
+        if heard == "unclear" and second is None and breath and p["state"] == "normal" and ms and breath(a, b) <= BREATH:
+            heard = "normal"  # nothing whispered in it, and nobody asked for a whisper
         out.append(dict(text=p["text"], asked=p["state"], heard=heard, ok=None if heard == "unclear" else heard == p["state"], at=round(at, 2),
                         start=a, end=b, share={k: round(v, 2) for k, v in share.items()}))
     return out
@@ -263,11 +269,11 @@ def direct_sounds(level, parts, asked):
         good = next((p for p in mine if lo <= p <= hi), None)
         k, wrong = spec["kind"], None
         if not mine:
-            wrong = dict(cough="You never coughed, so Meera waited for a signal that did not come.", laugh="You did not laugh at the nobleman's joke.",
-                         cry="You did not cry, so the guard was not scared.", sigh="You did not sigh, so the guard was not sure it was a ghost.")[k]
+            wrong = dict(cough="Mithu never coughed, so Meera waited for a signal that did not come.", laugh="Mithu was not told to laugh at the joke.",
+                         cry="There was no cry in your line, so the guard was not scared.", sigh="There was no sigh in your line, so the guard was not sure it was a ghost.")[k]
         elif good is None:
-            wrong = dict(cough="You coughed before he looked at the moon." if mine[0] < lo else "You coughed at the very end, with nothing left to say to cover Meera's steps.",
-                         laugh="You laughed too late. Laugh before you speak.", cry="Cry before you speak, or he will know it is a person.", sigh="Sigh after your first sentence, not before it.")[k]
+            wrong = dict(cough="The cough came before he looked at the moon." if mine[0] < lo else "The cough came at the very end, with nothing left to say to cover Meera's steps.",
+                         laugh="The laugh came too late. Put it before the first sentence.", cry="Put the cry before the first sentence, or he will know it is a parrot.", sigh="Put the sigh after the first sentence, not before it.")[k]
         out.append((spec, good if good is not None else mine[0] if mine else None, wrong))
     loud = [] if wanted else asked
     return out, loud
@@ -308,7 +314,7 @@ def with_sounds(moments, found, show=False):
     return [m | dict(state=f["kind"] if show else "silence", p=None) if (f := hit(m["t"])) else m for m in moments]
 
 
-def judge(level, script, code, moments, duration, transcript, heard_words, attempt=1, found=None):
+def judge(level, script, code, moments, duration, transcript, heard_words, attempt=1, found=None, breath=None):
     """Everything the game and the report need to know about one clip. found: the sounds that are not words, from sounds.py."""
     parts, _ = read(script)
     asked = sounds(script)
@@ -318,7 +324,7 @@ def judge(level, script, code, moments, duration, transcript, heard_words, attem
         return dict(outcome="retry", fault="voice", kind="silent", headline="No sound came out.", detail="The clip has no speech in it.", events=[], parts=[], sounds=[], you=None, voice=None)
     need = needs(level, parts)
     moments = as_heard([dict(asked=p["state"], end=b) for p, (_, b) in zip(parts, where)], moments)
-    checked = check_parts(parts, where, moments)
+    checked = check_parts(parts, where, moments, breath)
     # Where a line may be spoken in any way, only a style that was asked for with a tag can go wrong.
     anyhow = [level.get("need", "whisper") is None and p["asked"] == "normal" for p in checked]
     for p, free in zip(checked, anyhow):
@@ -411,11 +417,11 @@ def judge(level, script, code, moments, duration, transcript, heard_words, attem
         as_asked, note = (as_asked + good / len(clear)) / 2, note + f", and {good} of {len(clear)} sounds came out right"
     voice = [dict(name="Delivery", got=round(60 * as_asked), of=60, note=note)]
     if cmp:
-        words, key = max(0, 1 - cmp["wer"]), len(got) / len(want)
-        voice.append(dict(name="Words", got=round(25 * key + 15 * words), of=40, note=f"{len(got)} of {len(want)} key facts and {words:.0%} of all words came through"))
+        words, key = max(0, 1 - cmp["wer"]), len(got) / len(want) if want else 1
+        voice.append(dict(name="Words", got=round(25 * key + 15 * words), of=40, note=(f"{len(got)} of {len(want)} key facts and " if want else "") + f"{words:.0%} of all words came through"))
     outcome = "success" if not first else "caught" if first[1] == "you" else "retry"
     total = lambda rows: round(100 * sum(r["got"] for r in rows) / sum(r["of"] for r in rows))
-    headline = {"success": "You slipped through", "caught": "You were caught", "retry": "Not your fault"}[outcome]
+    headline = {"success": "Meera slipped through", "caught": "Meera was caught", "retry": "Mithu slipped, not you"}[outcome]
     digits = None
     if level["id"] == "code":
         spoken = [T.NORMAL_DIGITS.get(w, w) for w in T.words(transcript or "")]

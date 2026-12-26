@@ -1,11 +1,13 @@
 """Chupke: the listener, the blame rules, the scores, the report and the API. No key, credits or internet needed."""
+import base64
 import time
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chupke import engine, levels, listen, practice, report
+from chupke import act, engine, levels, listen, practice, report, sounds, studies
+from runner.clients import to_wav
 from db import store
 
 LINE = "one little guard is sleeping near the old wooden door"
@@ -170,7 +172,7 @@ def test_a_slip_is_saved_retested_and_reported(monkeypatch):
         assert (r["outcome"], r["fault"], r["retesting"]) == ("retry", "voice", 5)
         assert c.get(f"/api/chupke/turn/{r['id']}/audio").content[:4] == b"RIFF"
         end = time.time() + 40
-        while len(c.get(f"/api/chupke/turn/{r['id']}/retests").json()) < 5 and time.time() < end:
+        while len(c.get(f"/api/chupke/turn/{r['id']}/retests").json()["rows"]) < 5 and time.time() < end:
             time.sleep(0.2)
         bug = c.get("/api/chupke/report?mode=practice").json()["bugs"][0]
         assert (bug["repeats"], bug["retests"]) == (5, 5)
@@ -297,7 +299,7 @@ def test_the_ghost_needs_a_cry_a_whisper_and_a_sigh():
     long_sigh = noise("sigh", 0.1, 0.9)
     r = hear("ghost", script, [long_sigh, noise("sigh", 2.1, 2.5)], ms, words)  # mournful enough for the game, but reported strictly
     assert r["outcome"] == "success" and r["sounds"][0]["status"] == "other" and r["sounds"][0]["game"] == "ok"
-    assert hear("ghost", script.replace("[CRY] ", ""), [noise("sigh", 2.1, 2.5)], ms, words)["detail"].startswith("You did not cry")
+    assert hear("ghost", script.replace("[CRY] ", ""), [noise("sigh", 2.1, 2.5)], ms, words)["detail"].startswith("There was no cry")
 
 
 def test_a_sound_is_the_part_of_the_clip_that_is_not_a_word():
@@ -317,3 +319,94 @@ def test_every_new_scene_plays_in_practice_mode():
             r = c.post("/api/chupke/turn", json=body).json()
             assert r["outcome"] in ("success", "retry"), r
             assert {m["state"] for m in r["moments"]} & {"laugh", "cry", "sigh", "cough"} or r["fault"] == "voice"
+
+
+def test_a_slip_needs_two_judges():
+    parts = [dict(text="Take the left door.", state="whisper")]
+    ms = moments(("normal", 2))
+    look = lambda breath: levels.check_parts(parts, [(0, 2)], ms, breath)[0]["heard"]
+    assert look(None) == "normal"
+    assert look(lambda a, b: 0.0) == "normal"   # both heard a full voice
+    assert look(lambda a, b: 0.4) == "unclear"  # the second one heard a whisper: nobody is blamed
+
+
+def test_the_second_judge_settles_unsure_normal_speech():
+    look = lambda style, breath: levels.check_parts([dict(text="Hello.", state=style)], [(0, 2)], moments(("unclear", 2)), lambda a, b: breath)[0]["heard"]
+    assert (look("normal", 0.0), look("normal", 0.4), look("whisper", 0.0)) == ("normal", "unclear", "unclear")
+
+
+def test_a_scene_without_facts_can_be_judged():
+    r = levels.judge(studies.LEVEL, "<whisper>Leave this place.", None, moments(("whisper", 2)), 2, "leave this place", None)
+    assert [p["ok"] for p in r["parts"]] == [True] and "key facts" not in r["voice"]["rows"][1]["note"]
+
+
+def clips(arm, voices, ok):
+    return [dict(arm=arm, voice=f"v{i}", id=f"{arm}{i}", result=dict(parts=[dict(ok=ok(i))], sounds=[])) for i in range(voices)]
+
+
+def test_a_study_answers_only_what_it_can_prove():
+    assert studies.chance([(0, 1)] * 10) == pytest.approx(2 / 1024)
+    assert studies.chance([(1, 1)] * 10) == 1
+    found = {a["id"]: a for a in studies.answers(clips("cry", 10, lambda i: False) + clips("plain", 10, lambda i: True) + clips("laugh", 10, lambda i: i > 2), report.rate)}
+    assert (found["cry"]["verdict"], found["cry"]["worse_in"], found["cry"]["listen"]["bad"]) == ("clear", 10, "cry0")
+    assert found["laugh"]["verdict"] == "no" and found["laugh"]["tip"] is None  # 3 of 10 voices can be luck
+    assert found["fade"]["verdict"] == "none"
+    few = studies.answers(clips("cry", 4, lambda i: False) + clips("plain", 4, lambda i: True), report.rate)
+    assert {a["verdict"] for a in few} == {"none"}
+
+
+def test_every_arm_exists_in_both_languages():
+    for q in studies.QUESTIONS:
+        for side in "ab":
+            assert set(studies.ARMS[q[side]]) == {"hindi", "english"}
+    for arm in studies.ARMS.values():
+        for script in arm.values():
+            assert not levels.read(script)[1] and len(script) <= 500
+
+
+def test_fixes_change_one_thing():
+    row = lambda script, bad: dict(kind="style", payload=dict(text=script, pace=1.0), result=dict(parts=[dict(text=p["text"], asked=p["state"], ok=i != bad) for i, p in enumerate(levels.read(script)[0])]))
+    out = engine.fixes(row("<whisper>One. Two. Three.", 2))
+    assert out == dict(slow=("<whisper>One. Two. Three.", 0.8), alone=("<whisper>Three.", 1.0), each=("<whisper>One. <whisper>Two. <whisper>Three.", 1.0))
+    assert set(engine.fixes(row("<whisper>One.", 0))) == {"slow"}
+
+
+def test_acting_becomes_cards(voice, monkeypatch):
+    x, base = voice
+    monkeypatch.setattr(sounds, "find", lambda *a: [dict(start=0.0, end=0.4, kind="unclear", p=dict(laugh=0.5, cry=0.2, sigh=0.2, cough=0.1))])
+    words = [dict(text=w, start=0.5 + i * 0.3, end=0.75 + i * 0.3) for i, w in enumerate(LINE.split())]
+    hear = lambda breath, wanted=("laugh",), lines=(LINE,): (monkeypatch.setattr(sounds, "breath", lambda *a: breath),
+                                                             act.direction(x, practice.RATE, base.__dict__, list(lines), LINE, words, wanted))[1]
+    assert hear(0.4) == [dict(sound="laugh"), dict(text=LINE, style="whisper")]
+    assert hear(0.0, ()) == [dict(text=LINE, style="normal")]  # an unsure sound is dropped when the scene does not want it
+    assert hear(0.0, (), ["Something else entirely."])[0]["text"] == LINE  # the player's own words win
+
+
+def test_loud_enough_to_be_a_shout():
+    ms, part = moments(("shout", 2)), dict(start=0, end=2)
+    assert act.style(part, ms, 0.0, 12) == "shout"
+    assert act.style(part, ms, 0.0, 3) == "normal"  # lively, not loud
+
+
+def test_act_and_study_api(voice, monkeypatch):
+    with client() as c:
+        monkeypatch.setattr("app.chupke.live", lambda: True)
+        wav = base64.b64encode(to_wav(voice[0], practice.RATE)).decode()
+        send = lambda **kw: c.post("/api/chupke/act", json=dict(audio=wav, level="sleeping", lang="english", lines=[LINE]) | kw)
+        assert set(send().json()["base"]) == {"voicing", "pulse", "tilt", "chest", "pitch", "level"}
+        assert send(audio="bm90IGF1ZGlv").status_code == 422
+        assert send(base=dict(voicing=1)).status_code == 422
+        price = c.get("/api/chupke/study?mode=practice&takes=1").json()
+        assert price == dict(clips=2 * len(studies.ARMS), credits=0)
+        ask = lambda: c.post("/api/chupke/study", json=dict(mode="sarvam", takes=1, credits=0))
+        assert ask().status_code == 409 and "TTS_CREDITS" in ask().json()["detail"]  # no prices in .env must not stop the server
+        monkeypatch.setenv("TTS_CREDITS_PER_10K_CHARS", "10")
+        monkeypatch.setenv("ASR_CREDITS_PER_HOUR", "10")
+        assert "price has changed" in ask().json()["detail"]
+        c.post("/api/chupke/study", json=dict(mode="practice", takes=1, credits=0))
+        end = time.time() + 40
+        while c.get("/api/chupke/report?mode=practice").json()["fixed"]["running"] and time.time() < end:
+            time.sleep(0.2)
+        assert c.get("/api/chupke/study?mode=practice&takes=1").json()["clips"] == 0  # a second run only fills gaps
+        r = c.get("/api/chupke/report?mode=practice").json()
+        assert r["totals"]["study"] == price["clips"] and r["totals"]["turns"] == 0 and r["bugs"] == []

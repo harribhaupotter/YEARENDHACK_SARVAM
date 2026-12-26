@@ -1,10 +1,11 @@
+import * as mic from '/static/chupke/mic.js';
 const $ = (s) => document.querySelector(s);
 const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const STATE = { whisper: 'Whisper', normal: 'Full voice', shout: 'Shout', unclear: 'Not sure', silence: 'Pause', laugh: 'Laugh', cry: 'Cry', sigh: 'Sigh', cough: 'Cough' };
 const PLACE = [-68, 0, 68]; // needle angle for whisper, normal and shout
 const best = JSON.parse(localStorage.getItem('chupke-best') || '{}');
-const drafts = {};
-let setup, level, code, tries = 1, world, drawn, last, busy = false, playing = 0, poll;
+const drafts = {}, NEXT = { normal: 'whisper', whisper: 'shout', shout: 'normal' }, SOUNDS = ['laugh', 'cough', 'cry', 'sigh'];
+let setup, level, code, tries = 1, world, drawn, last, busy = false, playing = 0, poll, cards = [], chosen = false, take = null;
 
 async function api(path, body) {
   const r = await fetch('/api/chupke' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -13,7 +14,7 @@ async function api(path, body) {
   return data;
 }
 
-function show(id) { for (const s of ['desk', 'play', 'result']) $('#' + s).hidden = s !== id; $('#meter').hidden = id !== 'play'; }
+function show(id) { for (const s of ['desk', 'booth', 'play', 'result']) $('#' + s).hidden = s !== id; $('#meter').hidden = id !== 'play'; }
 
 function scenes() {
   $('#scenes').replaceChildren(...setup.levels.map((x) => {
@@ -26,62 +27,132 @@ function scenes() {
   $('#scenes [aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
-const starter = () => level.starters[$('#lang').value].replace('{code}', [...code].join(' '));
+// A line is a row of cards: {text, style} is a sentence and {sound} is a laugh, cough, cry or sigh.
+const split = (text) => (text.match(/[^।.!?…\n]*[।.!?…\n]+|[^।.!?…\n]+$/g) || []).map((x) => x.trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
+const key = () => level.id + $('#lang').value;
+const fresh = () => split(level.starters[$('#lang').value].replace('{code}', [...code].join(' '))).map((text) => ({ text, style: 'normal' }));
+const spoken = () => cards.filter((c) => c.text);
+
+// Cards to the text Sarvam gets. A style tag lasts until the next one, so it is only written when the style changes.
+function script() {
+  let now = 'normal';
+  return cards.map((c) => {
+    if (c.sound) return `[${c.sound.toUpperCase()}]`;
+    const mark = c.style === now ? '' : c.style === 'normal' ? `</${now}>` : `<${c.style}>`;
+    now = c.style; return mark + c.text;
+  }).join(' ');
+}
+
+function draw(focus) {
+  drafts[key()] = cards;
+  const row = $('#line'), noisy = level.sounds.length || cards.some((c) => c.sound), out = [];
+  const gap = (i) => {
+    const box = make('details', null, 'gap'), head = make('summary', '+'), menu = make('div');
+    head.setAttribute('aria-label', i ? `Add a sound after “${cards[i - 1].text || cards[i - 1].sound}”` : 'Add a sound before the line');
+    for (const k of SOUNDS) { const b = make('button', STATE[k], k); b.type = 'button'; b.onclick = () => { cards.splice(i, 0, { sound: k }); draw(i); }; menu.append(b); }
+    box.append(head, menu); return box;
+  };
+  cards.forEach((c, i) => {
+    if (noisy) out.push(gap(i));
+    const b = make('button', null, `card ${c.sound || c.style}`); b.type = 'button'; b.dataset.i = i;
+    if (c.sound) { b.append(make('span', STATE[c.sound]), make('small', 'Remove')); b.setAttribute('aria-label', `${STATE[c.sound]}. Remove it`); b.onclick = () => { cards.splice(i, 1); draw(Math.max(0, i - 1)); }; }
+    else { b.append(make('span', c.text), make('small', STATE[c.style] + (localStorage.getItem('chupke-tapped') ? '' : ', tap to change'))); b.setAttribute('aria-label', `${c.text} ${STATE[c.style]}. Change to ${STATE[NEXT[c.style]].toLowerCase()}`); b.onclick = () => { localStorage.setItem('chupke-tapped', 1); c.style = NEXT[c.style]; draw(i); }; }
+    out.push(b);
+  });
+  if (noisy) out.push(gap(cards.length));
+  row.replaceChildren(...out);
+  if (focus != null) row.querySelector(`[data-i="${focus}"]`)?.focus();
+}
+
+function wording(on) {
+  const box = $('#script');
+  if (on) { box.value = spoken().map((c) => c.text).join(' '); }
+  else if (!box.hidden) { // each sentence keeps its style, and each sound its place
+    const old = spoken(), texts = split(box.value), next = texts.map((text, i) => ({ text, style: (old[i] || old.at(-1))?.style || 'normal' }));
+    let n = 0; const marks = cards.flatMap((c) => c.sound ? [[Math.min(n, next.length), c]] : (n++, []));
+    if (next.length) { for (const [at, c] of marks.reverse()) next.splice(at, 0, c); cards = next; }
+    draw();
+  }
+  box.hidden = !on; $('#line').hidden = on; $('#words').textContent = on ? 'Use these words' : 'Change the words';
+  if (on) box.focus();
+}
 
 function open(x) {
-  stop();
+  stop(); mic.cancel();
   level = x; tries = 1; code = String(1000 + Math.floor(Math.random() * 9000));
   $('#brief h2').textContent = x.title + (x.id === 'code' ? ': ' + code : '');
-  $('#brief p').textContent = `${x.brief} ${x.tip}`;
-  $('#script').value = x.id === 'code' ? starter() : drafts[x.id + $('#lang').value] ?? starter();
+  $('#brief p').replaceChildren(x.brief + ' ', make('b', x.tip));
+  $('#speed').hidden = !x.limit; $('#pace').value = '1';
+  if (!chosen) voices();
+  deal();
   world?.setLevel(x.id); if (x.limit) world?.setPatrol(x.limit);
   scenes(); edit();
 }
 
+function deal() { $('#script').hidden = true; wording(false); cards = (level.id !== 'code' && drafts[key()]) || fresh(); draw(); }
+
 function edit() { stop(); $('#tips').textContent = ''; show('desk'); }
 
 function voices() {
-  const cast = setup.cast[$('#mode').value][$('#lang').value];
+  const m = $('#mode').value, l = $('#lang').value, cast = setup.cast[m][l], order = setup.order[m][l];
   $('#voice').replaceChildren(...Object.entries(cast).map(([id, name]) => new Option(name, id)));
-}
-
-// Put the tag in front of the sentence the cursor is in.
-function tag(name) {
-  const box = $('#script'), text = box.value, at = box.selectionStart;
-  const before = text.slice(0, at).match(/^[\s\S]*[।.!?…\n]\s*(?=[^।.!?…\s])/), from = before ? before[0].length : 0;
-  const rest = text.slice(from).replace(/^(\s*<\/?(whisper|shout)>)+\s*/, '');
-  const open = [...text.slice(0, from).matchAll(/<(\/?)(whisper|shout)>/g)].pop();
-  const mark = name ? `<${name}>` : open && !open[1] ? `</${open[2]}>` : '';
-  box.value = (text.slice(0, from) + mark + rest).slice(0, 500);
-  box.focus(); box.selectionStart = box.selectionEnd = Math.min(box.value.length, from + mark.length + rest.search(/[।.!?…]|$/));
-}
-
-// Put a sound where the cursor is, between two words.
-function addSound(name) {
-  const box = $('#script'), text = box.value; let at = box.selectionStart;
-  while (at < text.length && /\S/.test(text[at]) && at > 0 && /\S/.test(text[at - 1])) at++;
-  const left = text.slice(0, at).trimEnd(), right = text.slice(at).trimStart(), mark = `[${name}]`;
-  box.value = ((left ? left + ' ' : '') + mark + (right ? ' ' + right : '')).slice(0, 500);
-  box.focus(); box.selectionStart = box.selectionEnd = Math.min(box.value.length, (left ? left.length + 1 : 0) + mark.length);
+  $('#voice').value = order[0];
 }
 
 async function say(e) {
   e.preventDefault();
   if (busy) return;
-  const script = $('#script').value.trim();
-  if (!script) { $('#tips').textContent = 'Write what you want to say first.'; return; }
-  busy = true; drafts[level.id + $('#lang').value] = script;
-  $('#tips').textContent = ''; $('#say').disabled = true; $('#say').textContent = 'Taking a breath…'; world?.thinking(true);
+  if (!$('#script').hidden) wording(false);
+  if (!spoken().length) { $('#tips').textContent = 'Mithu needs something to say.'; return; }
+  busy = true;
+  const m = $('#mode').value, l = $('#lang').value, v = $('#voice').value;
+  $('#tips').textContent = ''; $('#say').disabled = $('#mic').disabled = true; $('#say').textContent = 'Mithu is on his way…'; world?.thinking(true);
   try {
-    const r = await api('/turn', { mode: $('#mode').value, level: level.id, script, voice: $('#voice').value, lang: $('#lang').value, pace: +$('#pace').value, code: level.id === 'code' ? code : null, attempt: tries });
+    const r = await api('/turn', { mode: m, level: level.id, script: script(), voice: v, lang: l, pace: +$('#pace').value, code: level.id === 'code' ? code : null, attempt: tries });
     await drawn; world?.thinking(false);
     if (r.outcome === 'edit') { $('#tips').textContent = r.tips.join(' '); return; }
+    const o = setup.order[m][l]; o.push(...o.splice(o.indexOf(v), 1)); // the next scene gets another voice
     last = r;
     await perform(r);
     finish(r);
   } catch (err) {
     world?.thinking(false); show('desk'); $('#tips').textContent = err.message;
-  } finally { busy = false; $('#say').disabled = false; $('#say').textContent = 'Say it'; }
+  } finally { busy = false; $('#say').disabled = false; $('#mic').disabled = !setup.live || !mic.ready(); $('#say').textContent = 'Send Mithu'; }
+}
+
+// The player acts the line. The first time, Mithu also needs to hear their normal voice, to know what is a whisper for them.
+const mine = () => { try { return JSON.parse(sessionStorage.getItem('chupke-normal')); } catch { return null; } };
+
+async function act() {
+  if (busy || take) return;
+  if (!$('#script').hidden) wording(false);
+  const base = mine();
+  $('#booth h2').textContent = base ? 'Act it out' : 'First, your normal voice';
+  $('#cue').textContent = base ? (level.sounds.length ? `Say it exactly as Mithu should. Really ${level.sounds.join(' and ')}, out loud, where it belongs.` : 'Say it exactly as Mithu should. If it must be a whisper, whisper.')
+    : 'Read this the way you talk to a friend. Mithu only needs it once.';
+  $('#read').textContent = base ? spoken().map((c) => c.text).join(' ') : setup.normal[$('#lang').value];
+  $('#keep').textContent = base ? 'Your recording goes to Sarvam to find the words. It is not saved.' : 'This recording stays on this computer and is not saved.';
+  $('#done').disabled = false; $('#done').textContent = "I'm done"; $('#tips').textContent = '';
+  let quit = false, more = false; $('#cancel').onclick = () => { quit = true; take = null; mic.cancel(); world?.acting?.(false); edit(); };
+  show('booth'); take = true;
+  try {
+    const rec = await mic.record((v) => { $('#vu i').style.transform = `scaleX(${v})`; }, 24, () => $('#done').click());
+    if (quit) return rec.cancel();
+    world?.acting?.(true); $('#done').focus();
+    await new Promise((ok) => { $('#done').onclick = ok; });
+    if (quit) return;
+    $('#done').disabled = true; $('#done').textContent = 'Mithu is listening…';
+    const audio = await rec.stop(); world?.acting?.(false);
+    const r = await api('/act', { audio, level: level.id, lang: $('#lang').value, lines: spoken().map((c) => c.text), base });
+    if (quit) return;
+    take = null;
+    if (r.base) { sessionStorage.setItem('chupke-normal', JSON.stringify(r.base)); more = true; return; }
+    cards = r.cards; draw(); show('desk'); $('#line').classList.remove('new'); void $('#line').offsetWidth; $('#line').classList.add('new');
+    $('#tips').textContent = 'This is how Mithu heard you. Tap a card to change it, or send him.'; $('#say').focus();
+  } catch (e) {
+    if (quit) return;
+    show('desk'); $('#tips').textContent = e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page, or tap the cards instead.' : e.name === 'NotFoundError' ? 'No microphone was found. Tap the cards instead.' : e.message;
+  } finally { if (!quit) { take = null; mic.cancel(); world?.acting?.(false); if (more) act(); } }
 }
 
 let sound;
@@ -148,23 +219,20 @@ async function finish(r) {
   const all = setup.levels.every((x) => best[x.id]);
   $('#result').dataset.outcome = r.outcome;
   $('#result h2').textContent = r.outcome === 'retry' && r.fault === 'nobody' ? 'Too close to call' : r.headline;
-  $('#why').textContent = r.detail + (r.outcome === 'retry' ? ' This try does not count against you.' : '') + (r.outcome === 'success' && all ? ` All ${setup.levels.length} scenes done, ${Object.values(best).reduce((a, b) => a + b)} of ${setup.levels.length * 100} points.` : '');
+  $('#why').textContent = r.detail + (r.outcome === 'retry' ? ' This try is free.' : '') + (r.outcome === 'success' && all ? ` All ${setup.levels.length} scenes done, ${Object.values(best).reduce((a, b) => a + b)} of ${setup.levels.length * 100} points.` : '');
   $('#retry').textContent = r.outcome !== 'success' ? 'Try again' : r.you.total === 100 ? 'Play again' : 'Improve my score';
   $('#retry').className = r.outcome === 'success' ? '' : 'go'; $('#next').className = r.outcome === 'success' ? 'go' : '';
-  r.you ? card($('#you'), 'Your direction', r.you) : $('#you').replaceChildren();
-  r.voice ? card($('#them'), 'The voice', r.voice) : $('#them').replaceChildren();
-  const h = $('#heard'); h.replaceChildren(make('h3', 'What the guard heard'));
-  const ul = make('ul');
-  for (const p of r.parts) {
-    const li = make('li', p.text + ' ', p.heard);
-    li.append(make('br'), make('small', p.heard === 'unclear' ? 'Not sure' : p.heard === p.asked || p.ok ? STATE[p.heard] : `You asked: ${STATE[p.asked].toLowerCase()}. It came out: ${STATE[p.heard].toLowerCase()}`)); ul.append(li);
-  }
-  const NOTE = { ok: (s) => s.status === 'ok' ? STATE[s.kind] : 'Mournful enough to scare him', missing: () => 'It never came', moved: () => 'It came in the wrong place', other: (s) => `It sounded like a ${s.heard}`, unclear: () => 'Not sure' };
-  for (const s of r.sounds || []) {
-    const li = make('li', `You asked for a ${s.kind} `, s.game === 'ok' ? s.kind : s.game === 'unclear' ? 'unclear' : 'shout');
-    li.append(make('br'), make('small', NOTE[s.game](s))); ul.append(li);
-  }
-  h.append(ul);
+  r.you ? card($('#you'), 'Your directing', r.you) : $('#you').replaceChildren();
+  r.voice ? card($('#them'), "Mithu's voice", r.voice) : $('#them').replaceChildren();
+  $('#scores').hidden = !r.you; $('#scores').open = false; if (r.you) $('#scores summary').textContent = `You ${r.you.total} of 100, Mithu's voice ${r.voice.total} of 100`;
+  const NOTE = { ok: (s) => s.status === 'ok' ? `${STATE[s.kind]}, as you asked` : 'Mournful enough to scare him', missing: () => 'It never came', moved: () => 'It came in the wrong place', other: (s) => `It sounded like a ${s.heard}`, unclear: () => 'Too close to call' };
+  const row = (text, ok, note) => { const li = make('li', null, ok == null ? 'maybe' : ok ? 'yes' : 'no'); li.append(make('span', text), make('small', note)); return li; };
+  const low = (x) => STATE[x].toLowerCase(), wrong = (p) => p.asked !== p.need && p.need && p.heard !== p.need;
+  const items = r.parts.map((p) => row(p.text, wrong(p) ? false : p.heard === 'unclear' ? null : p.heard === p.asked || p.ok,
+    wrong(p) ? `You asked for a ${low(p.asked)}. This scene needs a ${low(p.need)}` : p.heard === 'unclear' ? 'Too close to call' : p.heard === p.asked ? `${STATE[p.heard]}, as you asked` : p.ok ? STATE[p.heard] : `You asked for a ${low(p.asked)}. Mithu used a ${low(p.heard)}`));
+  for (const s of [...(r.sounds || [])].sort((a, b) => a.pos - b.pos).reverse()) items.splice(s.pos, 0, row(STATE[s.kind], s.game === 'ok' ? true : s.game === 'unclear' ? null : false, NOTE[s.game](s)));
+  $('#heard').replaceChildren(...items);
+  const h = $('#notes'); h.replaceChildren();
   if (r.transcript != null) h.append(make('p', `${level.listener || 'Meera'} heard: “${r.transcript}”`));
   if (r.note) h.append(make('p', r.note));
   for (const w of r.warnings || []) h.append(make('p', `Sarvam said: ${w}`));
@@ -173,15 +241,19 @@ async function finish(r) {
   show('result'); $('#result').focus({ preventScroll: true });
 }
 
+// After a slip: is it a real bug, and what makes it go away?
 function follow(r) {
   clearInterval(poll);
   const look = async () => {
-    const rows = (await api(`/turn/${r.id}/retests`).catch(() => [])).filter((x) => x.kind === 'same');
+    const d = await api(`/turn/${r.id}/retests`).catch(() => null);
     if (last !== r) return clearInterval(poll);
-    const bad = rows.filter((x) => x.failed).length;
-    $('#again').textContent = rows.length < r.retesting ? `Checking if this is a real bug: sent the same line again ${rows.length} of ${r.retesting} times.`
-      : `Sent the same line ${r.retesting} more times. It went wrong in ${bad} of them. Saved in Findings.`;
-    if (rows.length >= r.retesting) clearInterval(poll);
+    if (!d) return;
+    const same = d.rows.filter((x) => x.kind === 'same'), bad = same.filter((x) => x.failed).length, tried = d.rows.filter((x) => x.kind.startsWith('fix:') && x.failed != null);
+    const best = Object.keys(d.names).map((k) => { const t = tried.filter((x) => x.kind === 'fix:' + k); return { name: d.names[k], n: t.length, ok: t.filter((x) => !x.failed).length }; }).filter((x) => x.ok).sort((a, b) => b.ok / b.n - a.ok / a.n)[0];
+    $('#again').textContent = same.length < r.retesting && d.running ? `Was that bad luck or a real bug? Sending the same line again, ${same.length} of ${r.retesting}.`
+      : !d.running && !bad ? (same.length ? `The same line was fine ${same.length} more times, so this was bad luck.` : 'This line could not be checked again.')
+      : `The same line went wrong again in ${bad} of ${same.length} tries. ` + (d.running ? 'Now looking for what fixes it.' : tried.length ? (best ? `What helped most: ${best.name}, right in ${best.ok} of ${best.n}.` : 'Nothing we tried fixed it.') + ' Saved in Findings.' : 'Saved in Findings.');
+    if (!d.running) clearInterval(poll);
   };
   look(); poll = setInterval(look, 1500);
 }
@@ -198,11 +270,15 @@ function follow(r) {
   voices();
   $('#desk').onsubmit = say;
   $('#mode').onchange = voices;
-  $('#lang').onchange = () => { voices(); $('#script').value = level.id === 'code' ? starter() : drafts[level.id + $('#lang').value] ?? starter(); };
-  document.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => tag(b.dataset.tag); });
-  document.querySelectorAll('[data-sound]').forEach((b) => { b.onclick = () => addSound(b.dataset.sound); });
-  $('#script').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#desk').requestSubmit(); } };
-  $('#retry').onclick = () => { world?.setLevel(level.id); if (level.limit) world?.setPatrol(level.limit); last = null; edit(); $('#script').focus(); };
+  $('#lang').onchange = () => { chosen = false; voices(); deal(); sessionStorage.removeItem('chupke-normal'); };
+  $('#voice').onchange = () => { chosen = true; };
+  $('#words').onclick = () => wording($('#script').hidden);
+  $('#mic').onclick = act; $('#relearn').onclick = () => { sessionStorage.removeItem('chupke-normal'); $('#settings').open = false; act(); };
+  if (!setup.live || !mic.ready()) { $('#mic').disabled = $('#relearn').disabled = true; $('#mic').title = setup.live ? 'This browser cannot record here' : 'Needs a Sarvam key'; }
+  document.addEventListener('click', (e) => document.querySelectorAll('#desk details[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('#desk details[open]').forEach((d) => { d.open = false; }); });
+  $('#script').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); wording(false); $('#say').focus(); } };
+  $('#retry').onclick = () => { world?.setLevel(level.id); if (level.limit) world?.setPatrol(level.limit); last = null; edit(); $('#line .card')?.focus(); };
   $('#next').onclick = () => { last = null; open(setup.levels[(setup.levels.indexOf(level) + 1) % setup.levels.length]); };
   $('#replay').onclick = async () => { if (!last || busy) return; busy = true; const r = last; try { await perform(r, true); } catch (e) { $('#why').textContent = e.message; } finally { busy = false; $('#meter').hidden = true; if (last === r && r.retesting) follow(r); } };
   window.chupke = { get world() { return world; } };

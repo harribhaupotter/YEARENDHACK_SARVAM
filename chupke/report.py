@@ -4,8 +4,12 @@ import math
 from collections import defaultdict
 
 import config
-from chupke import engine, levels, listen, sounds
+from chupke import engine, levels, listen, sounds, studies
 from db import store
+
+
+# 180 clips of four human actors from Meta's Expresso recordings, judged by the second whisper judge (sounds.breath).
+PEOPLE = dict(whisper=[30, 30], other=[0, 150])
 
 
 def wilson(k, n, z=1.96):
@@ -44,6 +48,8 @@ def build(mode):
         con.close()
     for t in turns:
         t.pop("moments", None)
+    study = [dict(id=t["id"], arm=t["level"], voice=t["voice"], result=t["result"]) for t in turns if t["source"] == "study"]
+    turns = [t for t in turns if t["source"] != "study"]  # a study breaks things on purpose
     fixed = [t for t in turns if t["source"] == "fixed"]
 
     styles = lambda t, state: [p for p in t["result"]["parts"] if p["asked"] == state and p["ok"] is not None]
@@ -89,11 +95,34 @@ def build(mode):
     # Rank by how often the retests failed. The first clip is left out: it is only here because it failed.
     bugs.sort(key=lambda b: (-(wilson(b["repeats"], b["retests"]) or [0])[0], b["retests"] == 0))
 
+    # One line that breaks on five voices is one bug, not five.
+    seen, kept = {}, []
+    for b in bugs:
+        first = seen.get((b["text"], b["kind"]))
+        if first:
+            first["also"] += b["voice"] != first["voice"] and b["voice"] not in first["others"]
+            first["others"].append(b["voice"])
+        else:
+            seen[b["text"], b["kind"]] = b
+            b.update(also=0, others=[])
+            kept.append(b)
+    bugs = kept
+
+    # What made a repeating slip go away, one change at a time.
+    cures = []
+    for fix, name in engine.FIXES.items():
+        done = [r for t in turns for r in again[t["id"]] if r["kind"] == f"fix:{fix}" and r["failed"] is not None]
+        if done:
+            cures.append(dict(name=name, slips=len({r["turn_id"] for r in done}), **rate(sum(not r["failed"] for r in done), len(done))))
+    cures.sort(key=lambda c: -c["range"][0])
+    tried = {t["id"] for t in turns if any(r["kind"].startswith("fix:") for r in again[t["id"]])}
+    same = [r for i in tried for r in again[i] if r["kind"] == "same" and r["failed"] is not None]
+
     def ear_check(rows):
         agree = [e for e in rows if e["person"] != "mixed"]
         return dict(**rate(sum(e["person"] == e["machine"] for e in agree), len(agree)), mixed=len(rows) - len(agree))
     played = [t for t in turns if t["source"] == "game"]
-    return dict(mode=mode, totals=dict(turns=len(played), fixed=len(fixed), voice_slips=sum(t["fault"] == "voice" for t in played),
+    return dict(mode=mode, answers=studies.answers(study, rate), cures=cures, uncured=rate(sum(not r["failed"] for r in same), len(same)), people=PEOPLE, totals=dict(study=len(study), turns=len(played), fixed=len(fixed), voice_slips=sum(t["fault"] == "voice" for t in played),
                                        player_mistakes=sum(t["fault"] == "you" for t in played), unclear=sum(t["fault"] == "nobody" for t in played)),
                 voices=voices, lines=lines, noises=noises, bugs=bugs[:60], wishes=wishes, lasts_at=[2, 4, 6, 8, 10],
                 ears=ear_check([e for e in ears if e["part"] >= 0]), sound_ears=ear_check([e for e in ears if e["part"] < 0]),
@@ -110,7 +139,19 @@ def markdown(r):
     right = sum(d["clip"][i][i] for i in range(3))
     out = ["# Chupke: findings on Sarvam's latest TTS model" if r["mode"] == "sarvam" else "# Chupke: PRACTICE VOICE, not Sarvam", "",
            "Ranges are 95% confidence ranges. Voices and lines are compared only on the fixed test, where every voice gets the same lines.", "",
-           "## How far to trust this", "",
+           "## What we found", ""]
+    for a in r["answers"]:
+        if a["verdict"] == "none":
+            continue
+        out += [f"### {a['ask']}", "", a["text"], "", f"- {a['a']['name']}: {pct(a['a'])}", f"- {a['b']['name']}: {pct(a['b'])}",
+                f"- Worse on {a['worse_in']} of {a['voices']} voices. Luck alone would give a gap this big {a['luck']:.1%} of the time. Left out as too close to call: {a['unsure']}."]
+        out += [f"- What to do: {a['tip']}"] if a["tip"] else []
+        out += [""]
+    if r["cures"]:
+        out += ["## What makes a repeating slip go away", "", f"Sending the identical request again worked in {pct(r['uncured'])}.", ""] + [f"- With {c['name']}: {pct(c)}" for c in r["cures"]] + [""]
+    out += ["## How far to trust this", "",
+           "- Each question changes one thing between two lines, on the same voices. Numbers count clips. Luck is worked out per voice, and the bar rises with the number of questions.",
+           f"- A whisper is only called missing when two separate judges agree. On recordings of human actors the second judge heard {r['people']['whisper'][0]} of {r['people']['whisper'][1]} whispers, and called {r['people']['other'][0]} of {r['people']['other'][1]} other clips a whisper.",
            f"- The listener matched the requested style on {right} of {d['clips']} public clips, always on voices it had not learned from. The labels are the tags that were requested, not human opinions.",
            f"- People agreed with it on {pct(r['ears'])} clips in our blind listening check." if r["ears"]["n"] else "- Our own blind listening check has not been done yet.", "",
            "## Voices, on the fixed test", "", "| Voice | Language | Whispered when asked | Shouted when asked | Still whispering after 2 s | 4 s | 6 s | 8 s |", "|---|---|---|---|---|---|---|---|"]
@@ -133,7 +174,7 @@ def markdown(r):
         out += [f"| {x['kind']} | {pct(x['right'])} | {x['missing']} | {x['moved']} | {x['other']} | {x['unclear']} |" for x in r["noises"]]
     out += ["", "## Possible bugs, most repeatable first", ""]
     for b in r["bugs"][:15]:
-        out += [f"### {b['voice']}, {b['lang']}: {b['detail']}", "", f"- Failed again in {b['repeats']} of {b['retests']} retests of the identical request" if b["retests"] else "- Not retested",
+        out += [f"### {b['voice']}, {b['lang']}: {b['detail']}", "", *([f"- The same line also went wrong on {b['also']} other voices"] if b["also"] else []), f"- Failed again in {b['repeats']} of {b['retests']} retests of the identical request" if b["retests"] else "- Not retested",
                 f"- Likely cause: {b['cause']}", f"- Request ID: `{b['request_id']}`, pace {b['pace']}, warnings: {b['warnings'] or 'none'}",
                 f"- Heard: {b['transcript'] or 'not transcribed'}", "", "```text", b["text"], "```", ""]
     out += ["None yet.", ""] if not r["bugs"] else []
