@@ -37,7 +37,7 @@
       <h3>How to play</h3>
       <ol class="how">
         <li><b>Read the goal.</b> Each scene has one goal and one rule.</li>
-        <li><b>Choose how Mithu says each sentence,</b> or say it into the microphone yourself and he copies you.</li>
+        <li><b>Choose how Mithu says each sentence,</b> or say it into the microphone yourself and he copies you. You can also change the words, in 12 languages.</li>
         <li><b>Send Mithu</b> and watch the guards.</li>
       </ol>
       <dl class="ways">
@@ -66,12 +66,17 @@
 <main>
   <form id="desk">
     <div id="top">
-      <div id="brief"><p id="where"></p><h2></h2><p id="about1"><span></span> <b></b></p></div>
+      <div id="brief"><p id="where"></p><h2></h2><p id="about1"><span></span> <b></b></p>
+        <p id="tongue"><label>Read this in <select id="reads"></select></label><button type="button" id="aloud" class="plain">Read it to me</button><small id="by"></small></p></div>
       <div class="pick" id="langs" role="group" aria-label="Language"><button type="button" data-lang="hindi">हिन्दी</button><button type="button" data-lang="english">English</button></div>
     </div>
     <div class="stepline"><h3><i>1</i><span id="step1"></span></h3><button type="button" id="same" class="plain" hidden>Same for all</button><button type="button" id="words" class="plain">Change the words</button></div>
     <div id="line" role="group" aria-label="What Mithu will say"></div>
-    <textarea id="script" rows="2" maxlength="450" spellcheck="false" aria-label="The words Mithu will say" hidden></textarea>
+    <div id="own" hidden>
+      <textarea id="script" rows="2" maxlength="450" spellcheck="false" aria-label="The words Mithu will say"></textarea>
+      <p id="any">Type in Hindi, English, Urdu, Tamil, Bengali or seven more Indian languages. Hindi in English letters works too. Sarvam changes it into the language Mithu speaks here.</p>
+      <div id="idea" class="row"><label for="wish">Or give an idea</label><input id="wish" maxlength="300" placeholder="like a Bollywood villain"><button type="button" id="write">Write it for me</button></div>
+    </div>
     <div id="tips" role="alert"></div>
     <div class="row">
       <h3><i>2</i></h3>
@@ -82,6 +87,7 @@
         <label hidden>Language <select id="lang"><option value="hindi">हिन्दी</option><option value="english">English</option></select></label>
         <label>Mithu's voice <select id="voice"></select></label>
         <label>Voice service <select id="mode"><option value="sarvam">Sarvam, live</option><option value="practice">Practice, free</option></select></label>
+        <label id="pens">Who writes your ideas <select id="writer"></select></label>
         <button type="button" id="relearn">Teach Mithu my normal voice again</button>
       </div></details>
     </div>

@@ -37,8 +37,14 @@ class Budget:
         if self.mode == "live" and life + credits > config.TOTAL_BUDGET:
             raise BudgetExceeded(f"needs {credits:.2f}, {config.TOTAL_BUDGET - life:.2f} left in TOTAL_CREDIT_BUDGET")
 
-    def reserve(self, kind, units):
-        credits = self.tts_cost(units) if kind == "tts" else self.asr_cost(units)
+    def reserve(self, kind, units, credits=None):
+        """credits: the price of anything that is not our own speech or transcription."""
+        if credits is None:
+            credits = self.tts_cost(units) if kind == "tts" else self.asr_cost(units)
         self.check(credits)
-        store.insert(self.con, "credit_ledger",
-                     dict(run_id=self.run_id, mode=self.mode, kind=kind, units=units, credits=credits))
+        return store.insert(self.con, "credit_ledger",
+                            dict(run_id=self.run_id, mode=self.mode, kind=kind, units=units, credits=credits))
+
+    def settle(self, row, units, credits):
+        """The answer says what it really cost. Before that, the most it could cost was booked."""
+        store.update(self.con, "credit_ledger", row, dict(units=units, credits=credits))

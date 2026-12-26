@@ -5,11 +5,13 @@ import json
 import time
 import zipfile
 
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chupke import act, demo, engine, levels, listen, practice, report, sounds, studies
+import config
+from chupke import act, brain, demo, engine, levels, listen, practice, report, sounds, studies
 from runner.clients import to_wav
 from db import store
 
@@ -461,3 +463,113 @@ def test_the_pack_holds_findings_and_requests(monkeypatch):
         z = zipfile.ZipFile(io.BytesIO(c.get("/api/chupke/pack.zip?mode=practice").content))
         assert {"findings.md", "requests.jsonl", "clips/line1-rishi_en-first.wav"} <= set(z.namelist())
         assert json.loads(z.read("requests.jsonl").splitlines()[0])["sent"]["text"] == body()["script"]
+
+
+class FakeSarvam:
+    """Answers like Sarvam's text APIs, and keeps what was asked."""
+    def __init__(self, **say):
+        self.say, self.asked = say, []
+
+    def __call__(self, request):
+        path, sent = request.url.path, json.loads(request.content)
+        self.asked.append((path, sent))
+        if path == "/v2/chat/completions":
+            line = self.say.get(sent["model"])
+            return httpx.Response(200, json=dict(choices=[dict(message=dict(content=line and json.dumps(dict(line=line)) if "response_format" in sent else line))], usage=dict(prompt_tokens=100, completion_tokens=10)))
+        if path == "/v2/systemone":
+            return httpx.Response(200, json=dict(answers=dict(ok=dict(noul=self.say[sent["model"]])))) if sent["model"] in self.say else httpx.Response(400)
+        if path == "/v2/embeddings":
+            return httpx.Response(200, json=dict(data=[dict(index=i, embedding=[float("gate" in t or "door" in t), float("moon" in t)]) for i, t in enumerate(sent["input"])]))
+        if path == "/text-to-speech":
+            return httpx.Response(200, json=dict(audios=[base64.b64encode(b"RIFF").decode()]))
+        return httpx.Response(200, json=dict(translated_text="\n".join([f"[{sent.get('target_language_code')}]"] * (sent.get("input", "").count("\n") + 1)), transliterated_text="मीरा, जाओ", **self.say.get("lid", {})))
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test")
+    monkeypatch.setattr(config, "MODEL", "some-model")
+    monkeypatch.setenv("TTS_CREDITS_PER_10K_CHARS", "10")
+    monkeypatch.setenv("ASR_CREDITS_PER_HOUR", "10")
+
+    def start(**say):
+        f = FakeSarvam(**say)
+        monkeypatch.setattr(engine.studio, "brain", b := brain.Brain(engine.studio.budget))
+        b.http = httpx.AsyncClient(transport=httpx.MockTransport(f), base_url="http://sarvam.test")
+        return f
+    return start
+
+
+@pytest.mark.parametrize("lid,lang,path,text", [
+    (("hi-IN", "Latn"), "hindi", "/transliterate", "मीरा, जाओ"),
+    (("ta-IN", "Taml"), "hindi", "/translate", "[hi-IN]"),
+    (("hi-IN", "Deva"), "english", "/translate", "[en-IN]"),
+    (("hi-IN", "Deva"), "hindi", "/text-lid", "x"),
+    ((None, None), "hindi", "/text-lid", "x"),
+])
+def test_typed_words_become_the_language_of_the_scene(fake, lid, lang, path, text):
+    f = fake(lid=dict(zip(("language_code", "script_code"), lid)))
+    with client() as c:
+        r = c.post("/api/chupke/words", json=dict(lang=lang, text="x")).json()
+    assert f.asked[-1][0] == path and r["text"] == text and (r["did"] is None) == (path == "/text-lid")
+
+
+def test_urdu_is_known_by_its_letters(fake):
+    fake()
+    with client() as c:
+        assert c.post("/api/chupke/words", json=dict(lang="hindi", text="چابی کہاں ہے")).json() == dict(text="[hi-IN]", did="You wrote Urdu. Sarvam Translate translated it.")
+
+
+def test_a_scene_is_translated_in_one_piece_and_kept(fake):
+    f = fake()
+    with client() as c:
+        for to in ("ta-IN", "ur-IN", "ur-IN", "en-IN"):
+            assert set(c.post("/api/chupke/scene", json=dict(level="time", to=to)).json()) == {"goal", "brief", "rule", "watch", "by", "aloud"}
+        assert [x["model"] for _, x in f.asked] == ["sarvam-translate:v1"] * 2  # the second Urdu request was already kept
+        assert c.post("/api/chupke/scene/audio", json=dict(level="time", to="ur-IN")).status_code == 422
+        assert c.post("/api/chupke/scene/audio", json=dict(level="time", to="ta-IN")).content == b"RIFF"
+        assert c.post("/api/chupke/reply", json=dict(lang="hindi", outcome="success")).content == b"RIFF"
+        assert [x["model"] for p, x in f.asked if p == "/text-to-speech"] == ["bulbul:v3", "bulbul:v4-flash"]
+
+
+def test_a_written_line_must_fit_the_scene_and_the_backup_steps_in(fake):
+    good = "Slip out by the left door, Meera."
+    ask = lambda c: c.post("/api/chupke/write", json=dict(level="sleeping", lang="english", idea="sly"))
+    with client() as c:
+        f = fake(**{"sarvam-105b": "Hello world.", "gemma4": good, "sarvam-prism": 0.9, "clef": 0.9})
+        assert ask(c).json() == dict(text=good, did="Written by Gemma 4. Change it if you like.")
+        assert [x["model"] for p, x in f.asked if "chat" in p] == ["sarvam-105b", "sarvam-105b", "gemma4"]
+        assert store.connect().execute("SELECT credits FROM credit_ledger WHERE kind='chat' ORDER BY id LIMIT 1").fetchone()[0] == pytest.approx((100 * 10 + 10 * 25) / 1e6)
+        fake(**{"sarvam-105b": levels.BY_ID["sleeping"]["starters"]["english"], "gemma4": None})  # the plain line back, and no answer
+        assert ask(c).status_code == 502
+
+
+@pytest.mark.parametrize("prism,clef,stopped", [(0.1, 0.1, True), (0.1, 0.9, False), (0.9, 0.1, False), (0.1, None, False)])
+def test_a_line_is_stopped_only_when_both_judges_doubt_it(fake, prism, clef, stopped, monkeypatch):
+    fake(**{"sarvam-prism": prism} | ({} if clef is None else {"clef": clef}))
+
+    async def spoke(*a, **k):
+        raise engine.Problem("spoke")
+    monkeypatch.setattr(engine.studio, "keep", spoke)
+    with client() as c:
+        r = c.post("/api/chupke/turn", json=body(mode="sarvam", voice="neha_en_latenight", script="<whisper>Meera, do not take the left door."))
+    assert (r.json().get("outcome") == "edit" and "wrong message" in r.json()["tips"][0]) if stopped else r.json()["detail"] == "spoke"
+
+
+def test_search_and_questions_about_the_insights(fake):
+    f = fake(**{"glm5.3-flash": "Two of three."})
+    with client() as c:
+        c.post("/api/chupke/turn", json=body(retest=False))
+        r = c.post("/api/chupke/search", json=dict(mode="practice", text="gate")).json()["found"]
+        assert "Meera, take the left door." in [x["text"] for x in r] and r[0]["tried"][0]["script"]
+        n = len(f.asked)
+        c.post("/api/chupke/search", json=dict(mode="practice", text="moon"))
+        assert len(f.asked) == n + 1  # the lines are embedded once
+        assert c.post("/api/chupke/ask", json=dict(mode="practice", text="Which voice?")).json() == dict(answer="Two of three.", by="GLM 5.3 Flash")
+        assert "PRACTICE VOICE" in f.asked[-1][1]["messages"][0]["content"]
+
+
+def test_text_models_need_a_key():
+    with client() as c:
+        for path, sent in dict(words=dict(lang="hindi", text="x"), write=dict(level="time", lang="hindi", idea="x"), scene=dict(level="time", to="ta-IN"), ask=dict(mode="sarvam", text="why")).items():
+            assert c.post(f"/api/chupke/{path}", json=sent).status_code == 409

@@ -14,9 +14,10 @@ td small{display:block;color:var(--mute)}.ear button{padding:10px 18px}.item p{m
 .vs{display:grid;grid-template-columns:minmax(120px,1fr) 1.2fr auto;gap:6px 12px;align-items:center;font-variant-numeric:tabular-nums}.vs i{display:block;height:12px;border-radius:3px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}.vs i b{display:block;height:100%;background:var(--focus);border-radius:3px}
 .hold .cell{text-align:center;padding:9px 16px!important;border:2px solid var(--page);border-radius:6px;background:color-mix(in srgb,var(--focus) calc(var(--p,0%) * .75),var(--card))}.hold th{padding-right:16px!important}
 #answers .no{opacity:.85}details{margin:18px 0}details>summary{cursor:pointer;font-weight:600;font-size:1.05rem}
-.demo :is(#save,#pack,#mode,.ear,#ask,#run,.fields:has(#takes)){display:none!important}
+.demo :is(#look,#save,#pack,#mode,.ear,#ask,#run,.fields:has(#takes)){display:none!important}
 .lede{font-size:1.15rem;color:var(--ink);margin:14px 0 18px}#short{padding:16px 20px}#short h2{margin:0 0 8px}#short ul{margin:0;padding-left:20px;display:grid;gap:7px;max-width:85ch}
 .path{list-style:none;counter-reset:n;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 26px}.path li{counter-increment:n;color:var(--mute);padding-top:12px;border-top:2px solid var(--line)}.path li b{display:block;color:var(--ink)}.path li b::before{content:counter(n) ". "}
+#look{margin-top:28px}#look h2{margin:0 0 10px}#look label{color:var(--ink)}#look .fields{margin:0}#query{flex:1;min-width:min(100%,260px)}#told:not(:empty){margin-top:14px}#told>p{color:var(--ink)}#told td button{margin-right:6px}
 progress{width:220px;accent-color:var(--focus)}
 </style>
 </head>
@@ -34,6 +35,9 @@ progress{width:220px;accent-color:var(--focus)}
   <li><b>Experiments find the cause.</b> Two lines that differ in one way are sent on all ten voices.</li>
   <li><b>People check the judges.</b> Your team listens blind and says what they hear.</li>
 </ol>
+<section id="look" class="panel"><h2><label for="query">Look something up</label></h2>
+  <form class="fields"><input id="query" maxlength="300" placeholder="Which voice is best for long whispers?"><button class="primary" id="tell">Ask a question</button><button type="button" id="find">Find tested lines</button></form>
+  <div id="told" aria-live="polite"></div></section>
 <div class="stats" id="stats"></div>
 <p id="error" class="bad" role="alert"></p>
 
@@ -152,6 +156,15 @@ async function cost() {
   price = await api(`/fixed?mode=${mode()}&takes=${n}`);
   $('#run').textContent = `Run ${price.clips} clips` + (mode() === 'sarvam' ? `, about ${price.credits.toFixed(1)} credits` : ', free');
 }
+const play = (id, name) => { const b = make('button', name); b.type = 'button'; b.onclick = () => { player?.pause(); player = new Audio(clip(`/api/chupke/turn/${id}/audio`)); player.play().catch(fail); }; return b; };
+async function look(path, show) {
+  const text = $('#query').value.trim(); if (text.length < 2) { $('#query').focus(); return; }
+  $('#tell').disabled = $('#find').disabled = true; $('#told').replaceChildren(make('p', path === '/ask' ? 'Reading the insights…' : 'Looking through the tested lines…'));
+  try { $('#told').replaceChildren(...show(await api(path, { mode: mode(), text }))); } catch (e) { $('#told').replaceChildren(make('p', e.message)); }
+  $('#tell').disabled = $('#find').disabled = false;
+}
+$('#look form').onsubmit = (e) => { e.preventDefault(); look('/ask', (r) => [make('p', r.answer), make('p', `Written by ${r.by} from the insights on this page. It can make mistakes, so check the numbers here before you use them.`, 'note')]); };
+$('#find').onclick = () => look('/search', (r) => r.found.length ? [make('p', 'The closest lines in meaning, in any language. The voice was asked to follow the tags.'), make('div', null, 'scroll')].map((e) => { if (e.className === 'scroll') e.append(table(['Line', 'Came out as asked', 'Listen'], r.found.flatMap((f) => f.tried.map((t) => { const l = make('td'); if (t.good) l.append(play(t.good, 'Right')); if (t.bad) l.append(play(t.bad, 'Wrong')); const n = make('td', t.n ? `${t.right} of ${t.n}` : '–'); if (t.unsure) n.append(make('small', `${t.unsure} too close to call`)); return [t.script, n, l]; })))); return e; }) : [make('p', 'No lines have been tested with this voice service yet.')]);
 const all = () => Promise.all([load(), cost(), askCost()]).then(() => { $('#error').textContent = ''; }).catch(fail);
 $('#mode').onchange = () => { ear = null; all(); }; $('#takes').oninput = () => cost().catch(fail);
 $('#run').onclick = async () => { try { $('#run').disabled = true; await api('/fixed', { mode: mode(), langs: ['hindi', 'english'], takes: +$('#takes').value, credits: price.credits }); await load(); } catch (e) { fail(e); $('#run').disabled = false; } };

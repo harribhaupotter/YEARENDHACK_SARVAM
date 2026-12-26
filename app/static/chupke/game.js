@@ -99,23 +99,77 @@ function draw(focus) {
 
 function wording(on) {
   const box = $('#script');
-  if (on) { box.value = spoken().map((c) => c.text).join(' '); }
-  else if (!box.hidden) { // each sentence keeps its style, and each sound its place
+  if (on) { typed = box.value = spoken().map((c) => c.text).join(' '); }
+  else if (!$('#own').hidden) { // each sentence keeps its style, and each sound its place
     const old = spoken(), texts = split(box.value), next = texts.map((text, i) => ({ text, style: old[i] ? old[i].style : unset() }));
     let n = 0; const marks = cards.flatMap((c) => c.sound ? [[Math.min(n, next.length), c]] : (n++, []));
     if (next.length) { for (const [at, c] of marks.reverse()) next.splice(at, 0, c); cards = next; }
     draw();
   }
-  box.hidden = !on; $('#line').hidden = on; $('#words').textContent = on ? 'Use these words' : 'Change the words'; if (on) $('#same').hidden = true;
+  $('#own').hidden = !on; $('#line').hidden = on; $('#words').textContent = on ? 'Use these words' : 'Change the words'; if (on) $('#same').hidden = true;
   if (on) box.focus();
+}
+
+// Words in another language, or Hindi in English letters, become the language Mithu speaks here. If that fails, they stay as typed.
+let typed = '';
+async function settle() {
+  const box = $('#script'), text = box.value.trim();
+  if ($('#own').hidden) return;
+  let did = '';
+  if (setup.writers && setup.live && text && text !== typed) {
+    $('#words').disabled = true; $('#words').textContent = 'Reading your words…';
+    try { const r = await api('/words', { lang: $('#lang').value, text }); box.value = r.text; did = r.did || ''; } catch (e) { did = `Your words were not translated. ${e.message}`; }
+    $('#words').disabled = false;
+  }
+  wording(false); $('#tips').textContent = did; return did;
+}
+
+async function wish() {
+  const idea = $('#wish').value.trim(), at = level, l = $('#lang').value, b = $('#write');
+  if (!idea) { $('#wish').focus(); return; }
+  b.disabled = true; b.textContent = 'Writing…'; $('#tips').textContent = '';
+  try {
+    const r = await api('/write', { level: level.id, lang: l, idea, code: level.id === 'code' ? code : null, writer: $('#writer').value });
+    if (level !== at || $('#lang').value !== l || $('#own').hidden) return;
+    $('#script').value = typed = r.text; wording(false); $('#tips').textContent = r.did; $('#line .card button')?.focus();
+  } catch (e) { if (level === at) $('#tips').textContent = e.message; } finally { b.disabled = false; b.textContent = 'Write it for me'; }
+}
+
+// The goal and rule in the player's own language. Mithu still speaks Hindi or English.
+async function reading() {
+  const to = $('#reads').value || 'en-IN', x = level, put = (t) => {
+    $('#brief h2').textContent = t.goal + (x.id === 'code' ? `: ${code}` : ''); $('#about1 span').textContent = t.brief; $('#about1 b').textContent = t.rule; $('#watch').textContent = t.watch;
+    for (const e of [$('#brief h2'), $('#about1'), $('#watch')]) { e.lang = t === x ? 'en' : to; e.dir = 'auto'; }
+    $('#aloud').hidden = t !== x && !t.aloud; $('#by').textContent = t.by ? `Translated by ${t.by}. In English: ${x.rule}` : '';
+  };
+  put(x);
+  if (to === 'en-IN') return;
+  try { x.read ??= {}; x.read[to] ??= await api('/scene', { level: x.id, to }); if (level === x && $('#reads').value === to) put(x.read[to]); }
+  catch (e) { if (level === x) $('#by').textContent = `Still in English. ${e.message}`; }
+}
+
+async function voiced(path, body) { // a clip that is not a test: the goal read aloud, or Meera's answer
+  const r = await fetch('/api/chupke' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'The clip could not be made.');
+  const a = new Audio(URL.createObjectURL(await r.blob())); a.onended = () => URL.revokeObjectURL(a.src); return a;
+}
+
+async function aloud() {
+  const b = $('#aloud'), at = level; b.disabled = true; $('#by').textContent = '';
+  try { const a = await voiced('/scene/audio', { level: level.id, to: $('#reads').value }); if (level === at && !busy && !$('#desk').hidden) { stop(); sound = a; await a.play(); } }
+  catch (e) { if (level === at) $('#by').textContent = e.message; } finally { b.disabled = false; }
+}
+
+async function meera(r) { // she answers in the scenes where the line is for her
+  if (setup.demo || !setup.live || $('#mode').value !== 'sarvam' || level.listener || r.fault === 'nobody') return;
+  try { const a = await voiced('/reply', { lang: $('#lang').value, outcome: r.outcome }); if (last === r && !busy) { sound = a; a.volume = 0.7; await a.play(); } } catch { /* the result says it all */ }
 }
 
 function open(x) {
   stop(); mic.cancel();
   level = x; tries = 1; code = setup.code || String(1000 + Math.floor(Math.random() * 9000));
   $('#where').textContent = `Scene ${setup.levels.indexOf(x) + 1} of ${setup.levels.length}: ${x.title}`;
-  $('#brief h2').textContent = x.goal + (x.id === 'code' ? `: ${code}` : '');
-  $('#about1 span').textContent = x.brief; $('#about1 b').textContent = x.rule; $('#watch').textContent = x.watch;
+  reading();
   $('#step1').textContent = x.sounds.length ? `Put the ${x.sounds.join(' and the ')} in the right place` : x.sentences > 1 ? 'Choose how Mithu says each sentence' : 'Choose how Mithu says it';
   $('#speed').hidden = !x.limit; $('#pace').value = '1';
   if (!chosen) voices();
@@ -124,7 +178,7 @@ function open(x) {
   scenes(); edit();
 }
 
-function deal() { $('#script').hidden = true; wording(false); cards = (level.id !== 'code' && drafts[key()]) || fresh(); draw(); }
+function deal() { $('#own').hidden = true; wording(false); cards = (level.id !== 'code' && drafts[key()]) || fresh(); draw(); }
 
 function edit() { stop(); $('#tips').textContent = ''; show('desk'); }
 
@@ -137,7 +191,7 @@ function voices() {
 async function say(e) {
   e?.preventDefault();
   if (busy) return;
-  if (!$('#script').hidden) wording(false);
+  if (!$('#own').hidden) { busy = true; try { await settle(); } finally { busy = false; } }
   if (!spoken().length) { $('#tips').textContent = 'Mithu needs something to say.'; return; }
   if (spoken().some((c) => !c.style)) { $('#tips').textContent = 'First choose Whisper, Full voice or Shout for every sentence.'; $('#line .unset button')?.focus(); return; }
   busy = true;
@@ -161,7 +215,7 @@ const mine = () => { try { return JSON.parse(sessionStorage.getItem('chupke-norm
 
 async function act() {
   if (busy || take) return;
-  if (!$('#script').hidden) wording(false);
+  if (!$('#own').hidden) { take = true; try { await settle(); } finally { take = null; } }
   const base = mine();
   $('#booth h2').textContent = base ? 'Act it out' : 'First, your normal voice';
   $('#cue').textContent = base ? (level.sounds.length ? `Say it exactly as Mithu should. Really ${level.sounds.join(' and ')}, out loud, where it belongs.` : 'Say it exactly as Mithu should. If it must be a whisper, whisper.')
@@ -281,6 +335,7 @@ async function finish(r) {
   $('#again').textContent = r.fault === 'you' ? "Your choice did not fit the scene. That is never counted against the voice." : r.fault === 'nobody' ? 'Our two judges were not sure, so we blame nobody.' : r.fault === 'voice' ? 'The voice did not do what it was told. The clip is saved for Sarvam.' : 'The voice did what it was told. The clip is saved as one that worked.';
   if (r.retesting) follow(r);
   show('result'); $('#result').focus({ preventScroll: true });
+  setTimeout(() => meera(r), 300);
 }
 
 // After a slip: is it a real bug, and what makes it go away?
@@ -313,6 +368,13 @@ function follow(r) {
   if (!setup.live) { $('#mode').value = 'practice'; $('#mode').options[0].disabled = true; $('#mode').options[0].text = 'Sarvam, needs a key'; }
   drawn = new Promise((ok) => { (function wait() { if (!world || world.renderer.info.render.frame > 1) { $('#loading').remove(); ok(); } else requestAnimationFrame(wait); })(); });
   if (localStorage.getItem('chupke-lang')) $('#lang').value = localStorage.getItem('chupke-lang');
+  const extra = setup.live && !setup.demo; $('#tongue').hidden = $('#idea').hidden = $('#any').hidden = $('#pens').hidden = !extra;
+  if (extra) {
+    $('#writer').replaceChildren(...Object.entries(setup.writers).map(([k, name]) => new Option(name, k)));
+    $('#reads').replaceChildren(...Object.entries(setup.reads).map(([k, name]) => new Option(name, k))); $('#reads').value = localStorage.getItem('chupke-reads') || 'en-IN';
+    $('#reads').onchange = () => { localStorage.setItem('chupke-reads', $('#reads').value); stop(); reading(); };
+    $('#aloud').onclick = aloud; $('#write').onclick = wish; $('#wish').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); wish(); } };
+  }
   voices();
   $('#desk').onsubmit = say;
   $('#mode').onchange = voices;
@@ -323,12 +385,12 @@ function follow(r) {
   $('#ask').onclick = () => { $('#begin').textContent = 'Back to the game'; $('#help').showModal(); };
   $('#help').onclose = () => localStorage.setItem('chupke-met', 1);
   $('#voice').onchange = () => { chosen = true; };
-  $('#words').onclick = () => wording($('#script').hidden);
+  $('#words').onclick = () => $('#own').hidden ? wording(true) : settle();
   $('#mic').onclick = act; $('#relearn').onclick = () => { sessionStorage.removeItem('chupke-normal'); $('#settings').open = false; act(); };
   if (!setup.live || !mic.ready()) { $('#mic').disabled = $('#relearn').disabled = true; $('#mic').title = setup.live ? 'This browser cannot record here' : 'Needs a Sarvam key'; }
   document.addEventListener('click', (e) => document.querySelectorAll('#desk details[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('#desk details[open]').forEach((d) => { d.open = false; }); });
-  $('#script').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); wording(false); $('#say').focus(); } };
+  $('#script').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); settle(); } };
   $('#retry').onclick = () => { world?.setLevel(level.id); if (level.limit) world?.setPatrol(level.limit); const again = last?.outcome === 'retry'; last = null; edit(); if (again) say(); else $('#line .card button')?.focus(); };
   $('#change').onclick = () => { last = null; edit(); $('#line .card button')?.focus(); };
   $('#next').onclick = () => { last = null; open(setup.levels[(setup.levels.indexOf(level) + 1) % setup.levels.length]); };

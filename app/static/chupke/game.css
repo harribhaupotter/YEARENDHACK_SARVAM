@@ -13,7 +13,7 @@ header #ask{margin-left:auto}
 #scenes i{font-style:normal;font-weight:650;font-size:.88rem;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#1b2657;border:1px solid var(--line)}
 #scenes .won i{background:var(--good);border-color:var(--good);color:#0c2410}#scenes button span{display:none}
 #scenes button[aria-current=true]{background:#1b2657;color:var(--ink);padding-right:14px}#scenes button[aria-current=true] span{display:block}#scenes button[aria-current=true] i{background:var(--lamp);border-color:var(--lamp);color:#241603}
-button,select,textarea{font:inherit;color:inherit;background:#1b2657;border:1px solid var(--line);border-radius:8px;padding:8px 13px}
+button,select,textarea,input{font:inherit;color:inherit;background:#1b2657;border:1px solid var(--line);border-radius:8px;padding:8px 13px}
 button{cursor:pointer}button:hover:not(:disabled){border-color:var(--lamp)}button:active:not(:disabled){transform:translateY(1px)}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
@@ -46,7 +46,7 @@ textarea{width:100%;resize:none;font-size:1.15rem;line-height:1.5;background:#0b
 #scores{margin-top:12px;font-size:.92rem;color:var(--mute)}#scores summary{cursor:pointer}#scores .cards{margin-top:10px}#notes p{margin-top:8px}
 #loading{position:fixed;inset:22vh 0 auto;text-align:center;color:var(--mute);font-size:1.1rem}
 #fail{position:fixed;inset:80px 20px auto;background:var(--panel);padding:16px;border-radius:12px}
-#about{display:none}.demo #about{display:block;color:var(--mute);font-size:.88rem}.demo :is(#mic,#words,#speed,#relearn,#settings label:has(#voice),#settings label:has(#mode)){display:none!important}
+#about{display:none}.demo #about{display:block;color:var(--mute);font-size:.88rem}.demo :is(#tongue,#mic,#words,#speed,#relearn,#settings label:has(#voice),#settings label:has(#mode)){display:none!important}
 /* the desk */
 #top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}#where{color:var(--mute);font-size:.88rem}#brief h2{font:600 1.55rem/1.2 Georgia,"Times New Roman",serif;margin:2px 0 4px}#about1 b{color:var(--lamp);font-weight:600}
 .stepline{display:flex;align-items:center;gap:14px;margin-top:4px}.stepline h3{margin-right:auto}h3{font-size:1rem;margin:0;display:flex;align-items:center;gap:10px}h3 i{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--night);font-size:.9rem;font-weight:700}
@@ -61,6 +61,8 @@ textarea{width:100%;resize:none;font-size:1.15rem;line-height:1.5;background:#0b
 #settings{margin-left:auto}
 #tags span{position:fixed;left:0;top:0;padding:2px 9px;border-radius:7px;background:#0b1130d9;font-size:.84rem;white-space:nowrap;pointer-events:none}
 #meter h2{font-size:.92rem;margin-bottom:12px}#watch{color:var(--lamp);font-size:.92rem;font-weight:600;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+#tongue{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:4px;font-size:.88rem}#tongue label,#tongue small{color:var(--mute)}#tongue select{padding:4px 8px;font-size:.88rem;margin-left:5px;color:var(--ink)}
+#own{display:grid;gap:8px}#any{color:var(--mute);font-size:.88rem}#wish{flex:1;min-width:160px;background:#0b1130}#wish::placeholder{color:var(--mute);opacity:1}
 /* the result */
 #blame{display:grid;grid-template-columns:1fr 1fr;gap:8px}#blame p{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.92rem}#blame b{display:block;color:var(--mute);font-weight:500;font-size:.84rem}
 #blame span::before{margin-right:6px;font-weight:700}#blame .yes span::before{content:"✓";color:var(--good)}#blame .no span::before{content:"✗";color:var(--shout)}#blame .maybe span::before{content:"?";color:var(--unclear)}
@@ -83,6 +85,6 @@ dialog form{display:flex;justify-content:flex-end}#begin{padding:11px 28px;font-
  main{padding:0 8px 8px}main>*{padding:12px}.row{gap:8px}.row label{font-size:.82rem}.row label select{max-width:128px;padding:6px}
  #meter{width:150px;top:96px;right:8px;padding:8px}#brief p{font-size:.92rem}
  #result{grid-template-columns:1fr;gap:14px;max-height:62vh}.cards{grid-template-columns:1fr;gap:14px}textarea{font-size:1.05rem}
- .card{font-size:1rem;padding:7px 11px}.card p{font-size:1rem}.card{flex:1 1 100%;padding:9px 11px}.card:is(.laugh,.cry,.sigh,.cough){flex-direction:row;flex:1 1 100%;justify-content:space-between}.card .pick button{flex:1;padding:7px 4px}.card{gap:6px}#line{max-height:27vh;overflow:auto;gap:7px}#top{display:grid;grid-template-columns:1fr auto;gap:2px 10px}#brief{display:contents}#where{grid-row:1}#langs{grid-row:1;grid-column:2}#brief h2,#about1{grid-column:1/-1}.stepline{gap:8px}.stepline .plain{padding:4px 0;font-size:.86rem}#desk{gap:7px}#brief h2{font-size:1.25rem}#say{flex:1}#mic{flex:1}#settings{margin:0}.halves{grid-template-columns:1fr;gap:20px}dialog{padding:20px 18px}.ways div{grid-template-columns:96px 1fr}#langs button{padding:4px 9px;font-size:.86rem}#watch,#meter h2{font-size:.8rem}#settings>div{left:0;width:280px}#read{font-size:1.1rem}
+ .card{font-size:1rem;padding:7px 11px}.card p{font-size:1rem}.card{flex:1 1 100%;padding:9px 11px}.card:is(.laugh,.cry,.sigh,.cough){flex-direction:row;flex:1 1 100%;justify-content:space-between}.card .pick button{flex:1;padding:7px 4px}.card{gap:6px}#line{max-height:27vh;overflow:auto;gap:7px}#top{display:grid;grid-template-columns:1fr auto;gap:2px 10px}#brief{display:contents}#where{grid-row:1}#langs{grid-row:1;grid-column:2}#brief h2,#about1,#tongue{grid-column:1/-1}.stepline{gap:8px}.stepline .plain{padding:4px 0;font-size:.86rem}#desk{gap:7px}#brief h2{font-size:1.25rem}#say{flex:1}#mic{flex:1}#settings{margin:0}.halves{grid-template-columns:1fr;gap:20px}dialog{padding:20px 18px}.ways div{grid-template-columns:96px 1fr}#langs button{padding:4px 9px;font-size:.86rem}#watch,#meter h2{font-size:.8rem}#settings>div{left:0;width:280px}#read{font-size:1.1rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

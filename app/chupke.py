@@ -3,6 +3,7 @@ import base64
 import binascii
 import random
 import wave
+from collections import defaultdict
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -10,7 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, FiniteFloat
 
 import config
-from chupke import ending, engine, levels, pack, play, practice, report, sounds, studies
+from chupke import brain, ending, engine, levels, pack, play, practice, report, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import BudgetExceeded
@@ -20,11 +21,12 @@ router = APIRouter()
 PAGES = config.ROOT / "app" / "static" / "chupke"
 Mode = Literal["sarvam", "practice"]
 Lang = Literal["hindi", "english"]  # the fixed test and the microphone
+Scene = Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
 
 
 class Turn(BaseModel):
     mode: Mode
-    level: Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
+    level: Scene
     script: str = Field(min_length=1, max_length=config.CHAR_LIMIT)
     voice: str = Field(max_length=100)
     lang: Literal[tuple(levels.LINES)]
@@ -59,10 +61,38 @@ class Normal(BaseModel):
 
 class Act(BaseModel):
     audio: str = Field(max_length=1_400_000)  # a 16-bit WAV in base64
-    level: Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
+    level: Scene
     lang: Lang
     lines: list[str] = Field(max_length=20)
     base: Normal | None = None  # none: this recording IS the normal voice
+
+
+class Words(BaseModel):
+    lang: Lang
+    text: str = Field(min_length=1, max_length=450)
+
+
+class Idea(BaseModel):
+    level: Scene
+    lang: Lang
+    idea: str = Field(min_length=1, max_length=300)
+    code: str | None = Field(None, pattern=r"^[0-9]{4}$")
+    writer: Literal[tuple(brain.WRITERS)] = "sarvam-105b"
+
+
+class Read(BaseModel):
+    level: Scene
+    to: Literal[tuple(brain.LANGS)]
+
+
+class Reply(BaseModel):
+    lang: Lang
+    outcome: Literal["success", "retry", "caught"]
+
+
+class Question(BaseModel):
+    mode: Mode
+    text: str = Field(min_length=2, max_length=300)
 
 
 class Study(BaseModel):
@@ -135,7 +165,7 @@ def setup():
     # Mithu borrows the voice that has been tested least, so the findings cover all of them.
     turn = {m: {x: sorted(cast, key=lambda v: used.get((m, v), 0)) for x, cast in langs.items()} for m, langs in engine.CAST.items()}
     return dict(live=live(), real_words=practice.available(), cast=engine.CAST, order=turn, normal=engine.NORMAL, spent=round(spent, 2), cap=config.CHUPKE_CREDITS,
-                levels=levels.shown())
+                levels=levels.shown(), writers={k: w["name"] for k, w in brain.WRITERS.items()}, reads=brain.OWN)
 
 
 @router.get("/api/chupke/play")
@@ -193,6 +223,78 @@ async def act(body: Act):
         raise HTTPException(422, "We could not hear enough clear speech. Move closer to the microphone and try again." if body.base is None else str(e))
     except engine.Problem as e:
         raise HTTPException(502, str(e))
+
+
+async def think(work):
+    """Runs work(brain, con). Text costs very little, but it counts towards the same credit limit."""
+    need("sarvam")
+    con = engine.db()
+    try:
+        return await work(engine.studio.brain, con)
+    except BudgetExceeded as e:
+        raise HTTPException(402, f"The game's credit limit is reached ({e}). Raise CHUPKE_MAX_CREDITS in .env.")
+    except (brain.Failed, engine.Problem) as e:
+        raise HTTPException(502, str(e))
+    finally:
+        con.close()
+
+
+@router.post("/api/chupke/words")
+async def words(body: Words):
+    """Words typed in any Indian language or in English letters, in the language of the scene."""
+    return await think(lambda b, con: b.understand(con, body.text, body.lang))
+
+
+@router.post("/api/chupke/write")
+async def write(body: Idea):
+    if body.level == "code" and not body.code:
+        raise HTTPException(422, "The code is missing.")
+    return await think(lambda b, con: b.write(con, levels.BY_ID[body.level], body.lang, body.idea, body.code, body.writer))
+
+
+@router.post("/api/chupke/scene")
+async def scene(body: Read):
+    return await think(lambda b, con: b.scene(con, levels.BY_ID[body.level], body.to))
+
+
+@router.post("/api/chupke/scene/audio")
+async def scene_audio(body: Read):
+    if body.to not in brain.SPOKEN:
+        raise HTTPException(422, "Sarvam's voices do not speak this language yet.")
+    return FileResponse(await think(lambda b, con: b.aloud(con, levels.BY_ID[body.level], body.to)), media_type="audio/wav")
+
+
+@router.post("/api/chupke/reply")
+async def reply(body: Reply):
+    """Meera's answer. Never judged and never part of the insights."""
+    return FileResponse(await think(lambda b, con: b.meera(con, body.lang, body.outcome)), media_type="audio/wav")
+
+
+@router.post("/api/chupke/search")
+async def search(body: Question):
+    """Tested lines by meaning. The same words with other tags are listed under each other."""
+    con = engine.db()
+    lines = defaultdict(lambda: defaultdict(list))
+    for r in con.execute("SELECT id, payload_json, result_json FROM chupke_turns WHERE mode=? AND source NOT IN ('calibration','demo')", [body.mode]):
+        t = store.decode(r)
+        lines[levels.plain(t["payload"]["text"])][t["payload"]["text"]].append((t["id"], came_out(t["result"])))
+    con.close()
+    if not lines:
+        return dict(found=[])
+    near = await think(lambda b, con: b.search(con, list(lines), body.text))
+    return dict(found=[dict(text=text, tried=[dict(script=s, right=sum(ok is True for _, ok in x), n=sum(ok is not None for _, ok in x), unsure=sum(ok is None for _, ok in x),
+                                                  bad=next((i for i, ok in x if ok is False), None), good=next((i for i, ok in x if ok), None)) for s, x in lines[text].items()]) for text, _ in near])
+
+
+def came_out(result):
+    """Did every sentence and sound come out as asked? None when that is too close to call."""
+    ok = [p["ok"] for p in result["parts"]] + [dict(ok=True, unclear=None).get(s["status"], False) for s in result.get("sounds", [])]
+    return False if False in ok or not ok else None if None in ok else True
+
+
+@router.post("/api/chupke/ask")
+async def ask(body: Question):
+    return await think(lambda b, con: b.ask(con, report.markdown(report.build(body.mode)), body.text))
 
 
 def clip_path(path):
