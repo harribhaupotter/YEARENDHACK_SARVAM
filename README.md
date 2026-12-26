@@ -8,6 +8,7 @@ Started. The app already calls live Sarvam APIs:
 
 - **Text to speech:** `POST /text-to-speech` and `/text-to-speech/stream`, in `runner/clients.py` and `lab/net.py`.
 - **Speech to text:** `POST /speech-to-text`, in `evaluator/asr.py`, to check what was really said.
+- **Text models:** language detection, transliteration, translation, Sarvam 105B, Sarvam Prism and Token Factory, in `chupke/brain.py`.
 
 Working today: 12 stress tests with their own pages, and a blind arena where people pick the better voice.
 
@@ -53,6 +54,25 @@ Mithu gets the voice that has been played least, so the findings cover all of th
 | The signal | Cough right after the guard looks at the moon | Does `[COUGH]` come exactly where it was written? |
 | The nobleman's joke | Laugh first, then speak normally | Is `[LAUGH]` a laugh, and does the voice recover? |
 | The fake ghost | Cry, speak, then sigh | Can one request hold `[CRY]` and `[SIGH]`? |
+
+**What each Sarvam model does here.** All in `chupke/brain.py`. None of these text models judge the voice.
+
+| Model | Its job |
+|---|---|
+| Sarvam's latest TTS model | Mithu's voice, the one being tested |
+| Saaras v4 | Writes down what Mithu really said, with word times |
+| Language detection, transliteration | You can type `Meera, baayen darwaze se jao`, or use any of 11 languages. We spot Urdu by its letters |
+| Mayura | Your words into the language of the scene |
+| Sarvam Translate | The same for Urdu, and each goal and rule into any of 23 languages |
+| Sarvam 105B | "Write it for me" turns an idea into a line that fits the scene. The settings offer eight other choices from Token Factory |
+| Sarvam Prism and Clef | Stop a line that has the right words but the wrong message, such as "do **not** take the left door" |
+| Bulbul v3 | Reads the goal aloud |
+| Bulbul v4 Flash | Meera's short answers |
+| EmbeddingGemma 2 | Finds tested lines by meaning on the insights page |
+| GLM 5.3 Flash, with Gemma 4 as a backup | Answers questions about the insights, from the report only |
+
+A line is stopped only when Prism and Clef both doubt it. On 37 lines we wrote and labelled ourselves, all with the right key words, they let
+through 18 of 18 good ones and stopped 19 of 19 bad ones (`python -m chupke.meaning`). Goals are machine translated and nobody has checked them yet, so the English rule stays visible under each one.
 
 **Who is to blame?** Each sentence is compared three ways: what the scene needs, what you asked for with tags, and what
 the audio really sounds like. If you asked for the wrong thing, you are caught. If the voice did the wrong thing, it is
@@ -103,7 +123,7 @@ works offline. It slips on purpose sometimes, and its results are never mixed wi
 game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
 
 Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/act.py` (your performance to cards), `chupke/engine.py` (turns, retests,
-fixed test), `chupke/studies.py` (questions), `chupke/pack.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
+fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `chupke/pack.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
 
 ## Live testing in the dashboard
 

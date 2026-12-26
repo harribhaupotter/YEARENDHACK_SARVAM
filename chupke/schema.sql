@@ -29,3 +29,10 @@ CREATE TABLE IF NOT EXISTS chupke_ears (
   turn_id TEXT NOT NULL REFERENCES chupke_turns(id), part INTEGER NOT NULL,
   person TEXT NOT NULL, machine TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS chupke_texts (    -- translations of the scenes, made once
+  source TEXT NOT NULL, lang TEXT NOT NULL, model TEXT NOT NULL, text TEXT NOT NULL,
+  PRIMARY KEY (source, lang)
+);
+CREATE TABLE IF NOT EXISTS chupke_vectors (  -- one per line that was tested, for the search on the insights page
+  text TEXT PRIMARY KEY, vector BLOB NOT NULL
+);

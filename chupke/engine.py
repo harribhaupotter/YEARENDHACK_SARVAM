@@ -8,7 +8,7 @@ import uuid
 import httpx
 
 import config
-from chupke import act, levels, listen, practice, sounds, studies
+from chupke import act, brain, levels, listen, practice, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import Budget, BudgetExceeded
@@ -64,6 +64,7 @@ class Studio:
         self.player, self.quiet = asyncio.Semaphore(3), asyncio.Semaphore(1)  # retests never use the player's places
         self.locks, self.bases, self.jobs, self.checking = {}, {}, set(), set()
         self.fixed = dict(running=False, done=0, total=0, error=None)
+        self.brain = brain.Brain(self.budget)
 
     def _open(self):
         if self.tts is None:
@@ -74,6 +75,7 @@ class Studio:
         for j in list(self.jobs):
             j.cancel()
         await asyncio.gather(*self.jobs, return_exceptions=True)
+        await self.brain.close()
         if self.tts:
             await self.tts.close()
             await self.http.aclose()
@@ -204,6 +206,8 @@ class Studio:
                 store.insert(con, "chupke_wishes", dict(mode=mode, tag=tag, lang=lang, level=level_id))
             if tip:
                 return dict(outcome="edit", tips=tip)
+            if mode == "sarvam" and source == "game" and not await self.brain.means(con, level, " ".join(p["text"] for p in levels.read(script)[0]), code):
+                return dict(outcome="edit", tips=[f"Your line has the right words, but {level.get('listener', 'Meera')} would get the wrong message. It must say: {brain.said(level, code)}."])
             tid, t = await self.keep(con, mode, level, script, code, voice, lang, pace, attempt, source, gate)
             r = t["result"]
             if r["fault"] == "voice" and retest:
