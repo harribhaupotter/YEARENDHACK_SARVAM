@@ -55,7 +55,7 @@ def slips(turn):
 def build(ids):
     con = engine.db()
     try:
-        rows = [store.decode(r) for r in con.execute("SELECT id, source, level, lang, payload_json, result_json, transcript FROM chupke_turns WHERE mode='sarvam' AND source IN ('game','fixed')")]
+        rows = [store.decode(r) for r in con.execute("SELECT id, source, level, lang, payload_json, result_json, transcript FROM chupke_turns WHERE mode='sarvam' AND source IN ('game','fixed','sweep')")]
     finally:
         con.close()
     by, mine = {r["id"]: r for r in rows}, []

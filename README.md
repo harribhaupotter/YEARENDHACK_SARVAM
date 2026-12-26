@@ -48,6 +48,25 @@ fits and where to be careful, such as short whispers, long whispers, codes or la
 wrong choice still tests the voice. "Fits" means at least 80% of the clips from all games so far were right, and anything under 10
 clips is marked as an early sign. Clips nobody could judge and automatic retests are not counted.
 
+**What 440 clips showed (26 December 2026).** `python -m chupke.sweep 5` had Bulbul v4 Pro say the right line of every scene five
+times in all 11 languages. Clips that could not be judged are left out, so totals differ. Ranges are 95%.
+
+| Asked for | Came out right | Range |
+|---|---|---|
+| A four-digit code | 55 of 55 | 93% to 100% |
+| A shout, then a whisper | 54 of 54 | 93% to 100% |
+| A shout | 52 of 55 | 85% to 98% |
+| A laugh, cry, sigh or cough | 111 of 122 | 85% to 95% (43 could not be judged) |
+| One whispered sentence | 185 of 205 | 85% to 94% |
+| A fast whisper, every key word heard | 45 of 55 | 70% to 90% |
+| Four whispered sentences | 31 of 49 | 49% to 75% |
+
+- **A long whisper fades.** The first sentence was a whisper in 51 of 53 clips, the last in 34 of 51.
+- **It may depend on the voice.** Four whispered sentences held in 5 of 5 clips for Tamil (Gokul), Punjabi (Harpreet) and Bengali
+  (Bimal), but in 0 of 5 for Kannada (Suchitra). With one or two voices per language, voice and language cannot be told apart.
+- **Most lost words are one letter off** ("pillow" for "pillar"), in whispers. Saaras may have misheard them, so listen first.
+- The normal voice was only tested together with a sound or a shout, and nobody has checked these clips by ear.
+
 **The words** are in `chupke/lines.yaml`, and the three choices of each scene in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
 Hindi voices, because Pro has none of their own.

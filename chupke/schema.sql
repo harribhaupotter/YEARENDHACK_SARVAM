@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS chupke_turns (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   mode TEXT NOT NULL,                -- sarvam | practice. Never mixed in a report
-  source TEXT NOT NULL,              -- game | fixed (the same lines for every voice) | study (level holds the arm, see studies.py) | demo (demo.py, not reported) | calibration (taught sounds.py, so never reported)
+  source TEXT NOT NULL,              -- game | fixed (the same lines for every voice) | sweep (sweep.py: the right line of every scene, many times) | study (level holds the arm, see studies.py) | demo (demo.py, not reported) | calibration (taught sounds.py, so never reported)
   model TEXT NOT NULL, level TEXT NOT NULL, lang TEXT NOT NULL, voice TEXT NOT NULL,
   code TEXT, attempt INTEGER NOT NULL,
   payload_json TEXT NOT NULL,        -- exact request body, never the key

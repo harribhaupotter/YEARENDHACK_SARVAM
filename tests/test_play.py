@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from chupke import ending, engine, levels, play
+from chupke import ending, engine, levels, play, sweep
 from db import store
 from evaluator import text as T
 from runner import cases, suites
@@ -116,3 +116,12 @@ def test_the_report_adds_up(api):
     assert [t["ok"] for t in r["turns"]] == [True, False, None] and r["turns"][1]["heard"] == "कुछ और" and (r["voice"]["k"], r["voice"]["n"]) == (1, 2)
     w = next(u for u in r["uses"] if u["use"] == "whisper")
     assert (w["now"]["k"], w["now"]["n"]) == (1, 2) and w["all"]["n"] - before.get("whisper", 0) == 3 and w["early"]
+
+
+def test_the_sweep_only_fills_gaps_and_uses_every_voice():
+    todo = sweep.jobs(2)
+    assert len(todo) == 11 * 8 * 2 and {v for lang, _, v in todo if lang == "telugu"} == set(engine.CAST["sarvam"]["telugu"])
+    con = engine.db()
+    store.insert(con, "chupke_turns", dict(id="s1", mode="sarvam", source="sweep", model="m", level="code", lang="odia", voice="v", attempt=1, payload_json="{}"))
+    con.close()
+    assert len(sweep.jobs(2)) == len(todo) - 1
