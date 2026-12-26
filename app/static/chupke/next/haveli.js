@@ -244,7 +244,7 @@ const OPENINGS = { jaali: [1.05, 1.75, 3.1], open: [1.12, 1.75, 3.1], niche: [0.
 
 export class Haveli {
   /** bays: list of types from left to right; bay 0 sits at x0. */
-  constructor(mats, bays, x0, { rugs = [], seats = [], lanterns = [], urns = [], columns = [], planters = [], moon = null, decor = null, curtain = '#ffffff' } = {}) {
+  constructor(mats, bays, x0, { rugs = [], seats = [], lanterns = [], urns = [], columns = [], planters = [], hoops = [], moon = null, decor = null, curtain = '#ffffff' } = {}) {
     this.moonAt = moon; this.decor = decor; this.dye = curtain;
     this.root = new THREE.Group(); this.mats = mats;
     this.glows = []; this.lamps = []; this.leaves = []; this.own = [];
@@ -282,6 +282,7 @@ export class Haveli {
     for (const [x, z] of seats) this.seat(k, x, z);
     for (const [x, y, z] of lanterns) this.lantern(k, x, y, z);
     for (const [x, z, s] of urns) this.urn(k, x, z, s);
+    k.hush(() => { for (const [x, y, z] of hoops) this.hoop(k, x, y, z); });
     for (const [x, z] of columns) this.porch(k, x, z);
     for (const [x, z, s] of planters) this.planter(k, x, z, s);
     if (decor === 'party') k.hush(() => this.mehfil(k, bays, x0, seats[0]));
@@ -514,6 +515,15 @@ export class Haveli {
   }
 
   /** Six-sided pierced brass lantern on a chain. */
+  /** A brass ring for a pet parrot, hung from the ceiling. y is its centre. */
+  hoop(k, x, y, z) {
+    const R = 0.27;
+    k.add('brass', new THREE.TorusGeometry(R, 0.015, 7, 32), { at: [x, y, z], color: '#ffd27a' });
+    k.add('brass', new THREE.CylinderGeometry(0.007, 0.007, HEIGHT - y - R, 4), { at: [x, (HEIGHT + y + R) / 2, z], color: '#a8803a' });
+    for (const [dy, r] of [[R + 0.02, 0.024], [R + 0.06, 0.016], [-R - 0.02, 0.02], [-R - 0.05, 0.013]]) k.add('brass', ball(r, 8, 6), { at: [x, y + dy, z], color: BRASS });
+    for (const s of [-1, 1]) k.add('brass', turned([[0, 0], [0.024, 0.008], [0.032, 0.035], [0.028, 0.037], [0, 0.015]], 10), { at: [x + s * R * 0.8, y - R * 0.6, z], color: '#e0b45c' });
+  }
+
   lantern(k, x, y, z) {
     const top = y - 0.16, body = once('lantern', () => {
       const R = 0.155, H = 0.3, p = [];

@@ -13,45 +13,95 @@
 <header>
   <a class="home" href="/">Home</a><h1>Chupke</h1>
   <nav id="scenes" aria-label="Scenes"></nav>
-  <a href="/chupke/findings">Findings</a>
+  <button type="button" id="ask">How to play</button>
+  <a href="/chupke/findings">Insights</a>
 </header>
+<div id="tags" aria-hidden="true"></div>
 
 <section id="meter" aria-label="Noise meter" hidden>
+  <h2>What the guard hears</h2>
   <svg viewBox="0 0 220 124" aria-hidden="true">
     <path class="z w" d="M20 110A90 90 0 0 1 65 32"/><path class="z n" d="M70 29.3A90 90 0 0 1 150 29.3"/><path class="z s" d="M155 32A90 90 0 0 1 200 110"/>
     <text x="22" y="52" text-anchor="middle">whisper</text><text x="110" y="13" text-anchor="middle">full voice</text><text x="199" y="52" text-anchor="middle">shout</text>
     <g id="needle"><path d="M110 110L110 38"/></g><circle cx="110" cy="110" r="7"/>
   </svg>
   <output id="now">Listening</output>
+  <p id="watch"></p>
 </section>
+
+<dialog id="help" aria-labelledby="helptitle">
+  <h2 id="helptitle">Chupke</h2>
+  <p class="lead">You and Meera are thieves in a haveli at night. If you speak, the guards hear you. So Mithu, your parrot, carries your words to her.</p>
+  <div class="halves">
+    <section>
+      <h3>How to play</h3>
+      <ol class="how">
+        <li><b>Read the goal.</b> Each scene has one goal and one rule.</li>
+        <li><b>Choose how Mithu says each sentence,</b> or say it into the microphone yourself and he copies you.</li>
+        <li><b>Send Mithu</b> and watch the guards.</li>
+      </ol>
+      <dl class="ways">
+        <div class="whisper"><dt>Whisper</dt><dd>Sleeping guards stay asleep</dd></div>
+        <div class="normal"><dt>Full voice</dt><dd>Wakes a sleeping guard. Fine when he is awake</dd></div>
+        <div class="shout"><dt>Shout</dt><dd>Lures a guard who is far away</dd></div>
+        <div class="laugh"><dt>Laugh, cough, cry, sigh</dt><dd>Signals and tricks. The scene tells you which one</dd></div>
+      </dl>
+      <p><b>Wrong choice?</b> You are caught. Change your line. <b>Right choice, but Mithu says it wrong?</b> That is not your fault, and the try is free.</p>
+    </section>
+    <section>
+      <h3>What your lines are for</h3>
+      <p>Mithu speaks with a real AI voice made by Sarvam. Every line you send tests if that voice does what it is told.</p>
+      <ol class="flow">
+        <li><b>Two judges listen.</b> Did he whisper, shout or laugh when you asked?</li>
+        <li><b>A slip is tried again.</b> The same line is sent five more times, to rule out bad luck.</li>
+        <li><b>One thing is changed.</b> A slower voice, or a shorter line: what fixes it?</li>
+        <li><b>It becomes an insight.</b> Sarvam can hear the clip and see how often it happens.</li>
+      </ol>
+      <p>You do not need to rate anything. Just play.</p>
+    </section>
+  </div>
+  <form method="dialog"><button class="go" id="begin" autofocus>Start playing</button></form>
+</dialog>
 
 <main>
   <form id="desk">
-    <div id="brief"><h2></h2><p></p></div>
-    <label for="script" class="sr">What do you say?</label>
-    <textarea id="script" rows="2" maxlength="500" spellcheck="false"></textarea>
+    <div id="top">
+      <div id="brief"><p id="where"></p><h2></h2><p id="about1"><span></span> <b></b></p></div>
+      <div class="pick" id="langs" role="group" aria-label="Language"><button type="button" data-lang="hindi">हिन्दी</button><button type="button" data-lang="english">English</button></div>
+    </div>
+    <div class="stepline"><h3><i>1</i><span id="step1"></span></h3><button type="button" id="same" class="plain" hidden>Same for all</button><button type="button" id="words" class="plain">Change the words</button></div>
+    <div id="line" role="group" aria-label="What Mithu will say"></div>
+    <textarea id="script" rows="2" maxlength="450" spellcheck="false" aria-label="The words Mithu will say" hidden></textarea>
     <div id="tips" role="alert"></div>
     <div class="row">
-      <div class="group" role="group" aria-label="How to say this sentence">
-        <button type="button" data-tag="whisper">Whisper</button><button type="button" data-tag="shout">Shout</button><button type="button" data-tag="">Normal</button>
-      </div>
-      <div class="group" role="group" aria-label="Add a sound where the cursor is">
-        <button type="button" data-sound="LAUGH">Laugh</button><button type="button" data-sound="COUGH">Cough</button><button type="button" data-sound="CRY">Cry</button><button type="button" data-sound="SIGH">Sigh</button>
-      </div>
-      <label>Language <select id="lang"><option value="hindi">हिन्दी</option><option value="english">English</option></select></label>
-      <label>Voice <select id="voice"></select></label>
-      <label>Speed <select id="pace"><option value="0.8">Slow</option><option value="1" selected>Normal</option><option value="1.2">Quick</option><option value="1.5">Fast</option></select></label>
-      <label>Voice service <select id="mode"><option value="sarvam">Sarvam, live</option><option value="practice">Practice, free</option></select></label>
-      <button id="say" class="go">Say it</button>
+      <h3><i>2</i></h3>
+      <button id="say" class="go">Send Mithu</button>
+      <button type="button" id="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span>Or say it yourself</span></button>
+      <label id="speed" hidden>Mithu's speed <select id="pace"><option value="0.8">Slow</option><option value="1" selected>Normal</option><option value="1.2">Quick</option><option value="1.5">Fast</option></select></label>
+      <details id="settings"><summary>Voice settings</summary><div>
+        <label hidden>Language <select id="lang"><option value="hindi">हिन्दी</option><option value="english">English</option></select></label>
+        <label>Mithu's voice <select id="voice"></select></label>
+        <label>Voice service <select id="mode"><option value="sarvam">Sarvam, live</option><option value="practice">Practice, free</option></select></label>
+        <button type="button" id="relearn">Teach Mithu my normal voice again</button>
+      </div></details>
     </div>
+    <p id="about">Recorded demo, with real Sarvam clips. The full game takes any words, and your own voice.</p>
   </form>
+
+  <section id="booth" hidden aria-live="polite">
+    <h2></h2><p id="cue"></p><blockquote id="read"></blockquote>
+    <div class="row"><div id="vu" aria-hidden="true"><i></i></div><button type="button" id="done" class="go">I'm done</button><button type="button" id="cancel">Cancel</button></div>
+    <small id="keep"></small>
+  </section>
 
   <section id="play" hidden><ol id="lines"></ol><div id="strip" aria-hidden="true"><i></i></div></section>
 
   <section id="result" hidden tabindex="-1">
-    <div class="verdict"><h2></h2><p id="why"></p><p id="again" role="status"></p>
-      <div class="row"><button id="retry" class="go">Try again</button><button id="next">Next scene</button><button id="replay">Hear it again</button></div></div>
-    <div class="cards"><section id="you"></section><section id="them"></section><section id="heard"></section></div>
+    <div class="verdict"><h2></h2><p id="why"></p><div id="blame"></div>
+      <div class="row"><button id="retry" class="go">Try again</button><button id="next">Next scene</button><button id="change" class="plain">Change my line</button><button id="replay" class="plain">Hear it again</button></div></div>
+    <div><h3>What Mithu did</h3><ul id="heard"></ul>
+      <div id="learn"><h3>What this line taught us</h3><p id="again" role="status"></p><a href="/chupke/findings">See all insights</a></div>
+      <details id="scores"><summary></summary><div class="cards"><section id="you"></section><section id="them"></section></div><div id="notes"></div></details></div>
   </section>
 </main>
 <p id="fail" hidden></p>

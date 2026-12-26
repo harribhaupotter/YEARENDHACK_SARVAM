@@ -1,13 +1,16 @@
 """Pages and API for Chupke, the stealth game."""
+import base64
+import binascii
 import random
+import wave
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 
 import config
-from chupke import engine, levels, practice, report, sounds
+from chupke import engine, levels, pack, practice, report, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import BudgetExceeded
@@ -28,6 +31,30 @@ class Turn(BaseModel):
     pace: float = Field(1.0, ge=0.5, le=2.0)
     code: str | None = Field(None, pattern=r"^[0-9]{4}$")
     attempt: int = Field(1, ge=1, le=99)
+
+
+class Normal(BaseModel):
+    """How the player sounds normally, as act.normal measured it. The browser keeps it and sends it back."""
+    voicing: FiniteFloat
+    pulse: FiniteFloat
+    tilt: FiniteFloat
+    chest: FiniteFloat
+    pitch: float = Field(ge=40, le=1000)
+    level: FiniteFloat
+
+
+class Act(BaseModel):
+    audio: str = Field(max_length=1_400_000)  # a 16-bit WAV in base64
+    level: Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
+    lang: Lang
+    lines: list[str] = Field(max_length=20)
+    base: Normal | None = None  # none: this recording IS the normal voice
+
+
+class Study(BaseModel):
+    mode: Mode
+    takes: int = Field(2, ge=1, le=10)
+    credits: float
 
 
 class Fixed(BaseModel):
@@ -60,6 +87,13 @@ def need(mode):
         raise HTTPException(409, "Add SARVAM_API_KEY and TTS_MODEL to .env and restart, or use the practice voice.")
 
 
+def price(cost, *args):
+    try:
+        return cost(*args)
+    except engine.Problem as e:
+        raise HTTPException(409, str(e))
+
+
 @router.get("/chupke")
 def game():
     return FileResponse(PAGES / "index.html")
@@ -74,12 +108,14 @@ def findings():
 def setup():
     con = engine.db()
     try:
+        used = {(r[0], r[1]): r[2] for r in con.execute("SELECT mode, voice, COUNT(*) FROM chupke_turns WHERE source='game' GROUP BY 1,2")}
         spent = con.execute("SELECT COALESCE(SUM(credits),0) FROM credit_ledger WHERE run_id='chupke'").fetchone()[0]
     finally:
         con.close()
-    keep = ("id", "title", "brief", "tip", "tests", "starters", "limit", "par", "sentences", "listener")
-    return dict(live=live(), real_words=practice.available(), cast=engine.CAST, spent=round(spent, 2), cap=config.CHUPKE_CREDITS,
-                levels=[{k: x.get(k) for k in keep} for x in levels.LEVELS])
+    # Mithu borrows the voice that has been tested least, so the findings cover all of them.
+    turn = {m: {x: sorted(cast, key=lambda v: used.get((m, v), 0)) for x, cast in langs.items()} for m, langs in engine.CAST.items()}
+    return dict(live=live(), real_words=practice.available(), cast=engine.CAST, order=turn, normal=engine.NORMAL, spent=round(spent, 2), cap=config.CHUPKE_CREDITS,
+                levels=levels.shown())
 
 
 @router.post("/api/chupke/turn")
@@ -94,6 +130,28 @@ async def turn(body: Turn):
     except BudgetExceeded as e:
         raise HTTPException(402, f"The game's credit limit is reached ({e}). Raise CHUPKE_MAX_CREDITS in .env, or use the practice voice.")
     except (engine.Problem, ValueError) as e:
+        raise HTTPException(502, str(e))
+
+
+@router.post("/api/chupke/act")
+async def act(body: Act):
+    """The player acted the line into the microphone. Nothing is saved."""
+    need("sarvam")
+    try:
+        wav = base64.b64decode(body.audio, validate=True)
+        samples, rate = audio.read_wav(wav)
+    except (binascii.Error, ValueError, EOFError, wave.Error):
+        raise HTTPException(422, "That recording could not be read.")
+    if not 0.8 <= len(samples) / rate <= 28:
+        raise HTTPException(422, "Record between 1 and 25 seconds.")
+    wanted = [s["kind"] for s in levels.BY_ID[body.level].get("sounds", [])]
+    try:
+        return await engine.studio.perform(wav, body.base and body.base.model_dump(), body.lang, body.lines, wanted)
+    except BudgetExceeded as e:
+        raise HTTPException(402, f"The game's credit limit is reached ({e}). You can still tap the cards.")
+    except ValueError as e:
+        raise HTTPException(422, "We could not hear enough clear speech. Move closer to the microphone and try again." if body.base is None else str(e))
+    except engine.Problem as e:
         raise HTTPException(502, str(e))
 
 
@@ -140,7 +198,7 @@ def retests(tid: str):
     con = engine.db()
     rows = [dict(r) for r in con.execute("SELECT id, kind, failed FROM chupke_retests WHERE turn_id=? ORDER BY id", [tid])]
     con.close()
-    return rows
+    return dict(rows=rows, running=tid in engine.studio.checking, names=engine.FIXES)
 
 
 @router.get("/api/chupke/report")
@@ -154,13 +212,18 @@ def get_markdown(mode: Mode = "sarvam"):
                              headers={"Content-Disposition": f'attachment; filename="chupke-findings-{mode}.md"'})
 
 
+@router.get("/api/chupke/pack.zip")
+def get_pack(mode: Mode = "sarvam"):
+    return Response(pack.build(mode), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="chupke-for-sarvam-{mode}.zip"'})
+
+
 @router.get("/api/chupke/fixed")
 def fixed_price(mode: Mode, takes: int = 2, langs: str = "hindi,english"):
     names = [x for x in langs.split(",") if x in engine.NORMAL]
     if not names or not 1 <= takes <= 10:
         raise HTTPException(422, "Pick a language and 1 to 10 takes")
     clips = sum(len(engine.CAST[mode][x]) for x in names) * len(engine.FIXED) * takes
-    return dict(credits=engine.studio.fixed_cost(mode, names, takes), clips=clips)
+    return dict(credits=price(engine.studio.fixed_cost, mode, names, takes), clips=clips)
 
 
 @router.post("/api/chupke/fixed")
@@ -168,12 +231,33 @@ async def fixed(body: Fixed):
     need(body.mode)
     s = engine.studio
     if s.fixed["running"]:
-        raise HTTPException(409, "The fixed test is already running.")
+        raise HTTPException(409, "Another test is already running.")
     langs = sorted(set(body.langs))
-    if s.fixed_cost(body.mode, langs, body.takes) > body.credits + 0.01:
+    if price(s.fixed_cost, body.mode, langs, body.takes) > body.credits + 0.01:
         raise HTTPException(409, "The price has changed. Reload the page.")
     s.fixed = dict(running=True, done=0, total=0, error=None)
     s.background(s.run_fixed(body.mode, langs, body.takes))
+    return s.fixed
+
+
+@router.get("/api/chupke/study")
+def study_price(mode: Mode, takes: int = 2):
+    if not 1 <= takes <= 10:
+        raise HTTPException(422, "Pick 1 to 10 takes")
+    clips, credits = price(engine.studio.study_cost, mode, takes)
+    return dict(clips=clips, credits=credits)
+
+
+@router.post("/api/chupke/study")
+async def study(body: Study):
+    need(body.mode)
+    s = engine.studio
+    if s.fixed["running"]:
+        raise HTTPException(409, "Another test is already running.")
+    if price(s.study_cost, body.mode, body.takes)[1] > body.credits + 0.01:
+        raise HTTPException(409, "The price has changed. Reload the page.")
+    s.fixed = dict(running=True, done=0, total=0, error=None)
+    s.background(s.run_studies(body.mode, body.takes))
     return s.fixed
 
 
@@ -182,10 +266,13 @@ def next_ear(mode: Mode = "sarvam"):
     """A random sentence nobody has labelled. The computer's answer is not sent, so it cannot influence anyone."""
     con = engine.db()
     done = {(r["turn_id"], r["part"]) for r in con.execute("SELECT turn_id, part FROM chupke_ears")}
-    rows = [store.decode(r) for r in con.execute("SELECT id, result_json FROM chupke_turns WHERE mode=? AND audio_path IS NOT NULL", [mode])]
+    rows = [store.decode(r) for r in con.execute("SELECT id, source, level, result_json FROM chupke_turns WHERE mode=? AND source NOT IN ('calibration','demo') AND audio_path IS NOT NULL", [mode])]
     con.close()
-    todo = by_state((r["id"], i, p["heard"]) for r in rows for i, p in pieces(r["result"]).items()
-                   if p["heard"] != "unclear" and p["end"] - p["start"] > (0.4 if i >= 0 else 0) and (r["id"], i) not in done)
+    open_ = [(r["id"], i, p["heard"], r["source"] == "study" and studies.counts(r["level"], i, len(r["result"]["parts"]))) for r in rows for i, p in pieces(r["result"]).items()
+             if p["heard"] != "unclear" and p["end"] - p["start"] > (0.4 if i >= 0 else 0) and (r["id"], i) not in done]
+    # The sentences behind the big findings come first, so the first answers are worth the most.
+    first = [x[:3] for x in open_ if x[3]]
+    todo = by_state(first or [x[:3] for x in open_])
     if not todo:
         return dict(turn=None, done=len(done))
     tid, part, _ = random.choice(random.choice(list(todo.values())))  # a similar number of each kind

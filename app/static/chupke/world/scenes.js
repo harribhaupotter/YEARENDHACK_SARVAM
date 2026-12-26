@@ -1,3 +1,4 @@
+// (Mithu, the parrot who does all the talking, is in mithu.js.)
 // The three scenes with their own story: signal, party and ghost. Each says how people behave while the line
 // plays (act), what the guard on duty does (guard), and how it ends (end, with u running from 0 to 1).
 import * as THREE from 'three';
@@ -37,7 +38,7 @@ export const STAGES = {
     cues: ['look', 'go'], seconds: { success: 5.4, caught: 2.6, retry: 2.2 },
     act(w) {
       const T = w.thief, P = w.partner, [px, pz, ph] = w.L.partner, went = w.since('go');
-      if (w.calmPose) T.pose = speaks(w) ? 'chat' : 'stand';
+      T.pose = w.isActing ? 'chat' : 'work';
       T.heading = face(T.group.position, w.guards[0].c.group.position) - 0.4;
       if (went < Infinity) { walk(P, [[px, pz], [1.1, -1.75], w.L.wait], went / 1.35); P.pose = 'crouch'; if (went > 1.35) P.heading = -0.7; }
       else { P.pose = 'crouch'; P.heading = ph; P.group.position.x = px - (w.calm ? 0 : 0.07 * (1 + Math.sin(w.time * 0.9))); }
@@ -71,7 +72,7 @@ export const STAGES = {
     cues: ['amused', 'suspicious'], seconds: { success: 5.4, caught: 2.7, retry: 2.4 },
     act(w) {
       const T = w.thief, P = w.partner;
-      if (w.calmPose) T.pose = speaks(w) ? 'chat' : 'stand';
+      T.pose = w.isActing ? 'chat' : 'work';
       T.heading = face(T.group.position, w.noble.c.group.position) - 0.55; P.pose = 'stand'; P.heading = w.L.partner[2];
       this.host(w);
     },
@@ -108,7 +109,7 @@ export const STAGES = {
     cues: ['shiver'], closeup: [0.23, 0.45], seconds: { success: 6, caught: 2.6, retry: 2.4 },
     act(w) {
       const T = w.thief, P = w.partner;
-      if (w.calmPose) T.pose = speaks(w) ? 'speak' : 'crouch';
+      T.pose = w.isActing ? 'chat' : 'crouch';
       T.heading = RIGHT - 0.45; P.pose = 'crouch'; P.heading = RIGHT - 0.6;
     },
     guard(w, g) {

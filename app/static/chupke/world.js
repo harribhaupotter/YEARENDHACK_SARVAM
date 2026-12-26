@@ -4,7 +4,8 @@ import * as tex from './next/textures.js';
 import { Character } from './next/character.js';
 import { Dots, Mist, Mood, Ripples } from './world/fx.js';
 import { BAY, Haveli, WALL_Z, materials } from './next/haveli.js';
-import { MOODS, STAGES } from './world/stages.js';
+import { Mithu } from './world/mithu.js';
+import { MOODS, STAGES } from './world/scenes.js';
 
 const MOON = new THREE.Vector3(0.22, -0.66, 0.72).normalize(); // direction the moonlight travels
 const RIGHT = Math.PI / 2;
@@ -18,33 +19,33 @@ const mix = (a, b, t) => a + (b - a) * t;
 const LEVELS = {
   sleeping: {
     bays: ['niche', 'jaali', 'open', 'jaali', 'niche', 'door', 'jaali', 'niche'], door: 5, doorX: 3.1,
-    path: [-3.5, 2.0], partner: [2.25, -1.25, -1.2], guards: [{ x: -0.55, z: -1.55, h: 0.45 }],
+    path: [-3.5, 2.0], hoops: [[0.8, 2.42, -1.0]], partner: [2.25, -1.25, -1.2], guards: [{ x: -0.55, z: -1.55, h: 0.45 }],
     view: [-0.2, 8.6, 3.5], small: [4.4, 3.6], rugs: [[-0.4, 0.35, 6.4, 1.9]], lanterns: [[1.55, 2.95, -1.5], [-3.2, 2.95, -1.5]], urns: [[-1.75, -1.95, 1]],
   },
   corridor: {
     bays: ['niche', 'jaali', 'open', 'niche', 'jaali', 'open', 'jaali', 'niche', 'open', 'jaali', 'door', 'jaali', 'niche'], door: 10, doorX: 10.4,
-    path: [-10, 9.3], partner: [9.55, -1.2, -1.2], follow: true,
+    path: [-10, 9.3], hoops: [[-2.4, 2.42, -1.0], [3.5, 2.42, -1.0], [7.9, 2.42, -1.0]], partner: [9.55, -1.2, -1.2], follow: true,
     guards: [{ x: -5.2, z: -1.55, h: 0.45 }, { x: 0.6, z: -1.55, h: -0.3 }, { x: 6.4, z: -1.55, h: 0.4 }],
     view: [0, 7.6, 3.4], small: [4.3, 3.5], rugs: [[-6.6, 0.35, 6.4, 1.9], [0.2, 0.35, 6.4, 1.9], [7, 0.35, 6.4, 1.9]],
     lanterns: [[-7.2, 2.95, -1.5], [-0.8, 2.95, -1.5], [4.6, 2.95, -1.5], [8.8, 2.95, -1.5]], urns: [[-3.8, -1.95, 1], [2.2, -1.95, 0.9]],
   },
   distraction: {
     bays: ['niche', 'open', 'jaali', 'niche', 'jaali', 'door', 'open', 'niche'], door: 5, doorX: 3.4,
-    path: [-3.5, 2.3], partner: [1.75, -1.35, -0.5], delay: 0.35,
+    path: [-3.5, 2.3], thief: [-3.55, -1.7, 1.1], hoops: [[-1.15, 2.42, -1.0]], columns: [[-3.0, -1.1]], partner: [1.75, -1.35, -0.5], delay: 0.35, decoy: [-3.35, 1.8, 0.9],
     guards: [{ x: 3.35, z: -1.45, h: -0.7, state: 'watching', lure: [[2.9, 1.1], [-2.7, 1.2]] }, { x: 0.35, z: -1.55, h: 0.3 }],
     view: [0, 9, 3.6], small: [5.2, 3.7], rugs: [[-0.4, 0.35, 6.4, 1.9]], lanterns: [[1.6, 2.95, -1.6], [-3, 2.95, -1.5]], urns: [[-1.1, -1.95, 1]],
   },
   code: {
     bays: ['niche', 'jaali', 'open', 'niche', 'jaali', 'vault', 'jaali', 'niche'], door: 5, doorX: 1.9,
-    path: [-3.6, 0.15], partner: [0.42, -1.35, 1.25], partnerPose: 'work', guards: [{ x: -1.35, z: -1.55, h: 0.4 }],
+    path: [-3.6, 0.15], hoops: [[-2.45, 2.42, -1.0]], partner: [0.42, -1.35, 1.25], partnerPose: 'work', guards: [{ x: -1.35, z: -1.55, h: 0.4 }],
     view: [-0.1, 7.6, 3.4], small: [4.5, 3.6], rugs: [[-0.6, 0.35, 6.4, 1.9]], lanterns: [[3.75, 2.95, -1.5], [-0.1, 3.0, -1.6]], urns: [[-2.6, -1.95, 1]],
   },
   time: {
     bays: ['niche', 'open', 'jaali', 'niche', 'door', 'jaali', 'open', 'niche', 'jaali'], door: 4, doorX: 1.2,
-    path: [-3.5, 0.3], partner: [0.35, -1.4, -0.9], guards: [{ x: 3.1, z: -0.75, h: -1.2, state: 'patrolling' }],
+    path: [-3.5, 0.3], hoops: [[-1.1, 2.42, -1.0]], partner: [0.35, -1.4, -0.9], guards: [{ x: 3.1, z: -0.75, h: -1.2, state: 'patrolling' }],
     view: [0.1, 9, 3.6], small: [5.2, 3.7], rugs: [[-0.2, 0.35, 6.4, 1.9]], lanterns: [[2.75, 2.95, -1.6], [-2.9, 2.95, -1.5]], urns: [[-1.6, -1.95, 1]],
   },
-  // Scenes with their own story, see world/stages.js. thief: x, z, heading. focus: middle of the view on tall screens.
+  // Scenes with their own story, see world/scenes.js. thief: x, z, heading. focus: middle of the view on tall screens.
   signal: {
     stage: 'signal', mood: 'court', disguise: true,
     bays: ['niche', 'jaali', 'open', 'open', 'door', 'jaali', 'niche'], door: 4, doorX: 3.2,
@@ -61,21 +62,20 @@ const LEVELS = {
   },
   // The king's court, for the story game. The partner's place is taken by the moneylender.
   darbar: {
-    stage: 'darbar', mood: 'party', disguise: true, decor: 'party', partnerKind: 'noble', partnerTint: '#7fae6a',
+    stage: 'darbar', noBird: true, mood: 'party', disguise: true, decor: 'party', partnerKind: 'noble', partnerTint: '#7fae6a',
     bays: ['niche', 'jaali', 'open', 'jaali', 'niche', 'door', 'jaali', 'niche'], door: 5, doorX: 3.1,
     path: [-1.75, 2.6], thief: [-1.8, -0.2, 1], noble: [-0.1, -1.3, 0.05], partner: [1.75, -0.45, -0.75],
     guards: [{ x: 4.35, z: -1.6, h: -0.5, state: 'posted', step: [3.9, -1.2] }],
     view: [0.2, 9, 3.6], small: [4.8, 3.7], focus: -0.1, rugs: [[-0.1, 0.2, 7.6, 2.2]], lanterns: [[-1.75, 2.9, -1.4], [1.55, 2.9, -1.4], [-4.6, 2.9, -1.2], [4.75, 2.9, -1.4], [-0.1, 2.85, 0.2]], urns: [],
   },
   ghost: {
-    stage: 'ghost', mood: 'ghost',
+    stage: 'ghost', mood: 'ghost', hoops: [[-0.1, 2.35, -1.9]],
     decor: 'ghost', bays: ['open', 'jaali', 'open', 'jaali', 'open', 'door', 'jaali', 'open'], door: 5, doorX: 3.4,
     path: [-2.7, 2.6], thief: [-3.0, -1.6, 1.1], partner: [-1.98, -1.75, 1], guards: [{ x: 0.75, z: 0.2, h: -1.1, state: 'posted', chase: [[-1.5, -0.35], [-3.1, -0.25], [-3.95, -0.8]] }],
     view: [0.1, 9, 3.6], small: [5, 3.7], focus: -0.9, rugs: [[-0.4, 0.35, 6.4, 1.9]], lanterns: [[-4.6, 2.95, -1.4], [1.7, 2.95, -1.4], [4.95, 2.95, -1.4]], urns: [[-4.6, -1.8, 1]],
     columns: [[-2.3, -1.1]], curtain: '#c4d2ff',
   },
 };
-const SOUNDS = ['laugh', 'cry', 'sigh', 'cough'];
 
 export class World {
   constructor(canvas, { reducedMotion = false } = {}) {
@@ -104,6 +104,7 @@ export class World {
     this.lights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ff9a45', 0, 9, 1.7); scene.add(l); return l; });
     this.alarm = new THREE.PointLight('#ffb35c', 0, 6, 1.6); scene.add(this.alarm);
     this.ripples = new Ripples(scene);
+    this.mithu = new Mithu(scene); this.isActing = false; this.near = 0;
 
     this.time = 0; this.push = 0; this.people = []; this.guards = [];
     this.clock = performance.now();
@@ -126,7 +127,7 @@ export class World {
     this.fill.color.set(M.fill[0]); this.fill.intensity = M.fill[1]; this.moon.color.set(M.moon[0]); this.moon.intensity = M.moon[1];
     this.scene.fog.color.set(M.fog); this.renderer.toneMappingExposure = M.exposure;
     const seats = (L.noble ? [L.noble] : L.guards.filter((g) => !g.state).map((g) => [g.x, g.z])).map(([x, z]) => [x, z - 0.02]);
-    this.haveli = new Haveli(this.mats, L.bays, L.doorX - L.door * BAY, { rugs: L.rugs, seats, lanterns: L.lanterns, urns: L.urns, columns: L.columns, planters: L.planters, moon: L.moon, decor: L.decor, curtain: L.curtain });
+    this.haveli = new Haveli(this.mats, L.bays, L.doorX - L.door * BAY, { rugs: L.rugs, seats, lanterns: L.lanterns, urns: L.urns, columns: L.columns, planters: L.planters, hoops: L.hoops, moon: L.moon, decor: L.decor, curtain: L.curtain });
     this.scene.add(this.haveli.root);
     this.lights.forEach((l, i) => { const p = L.lanterns[i]; l.userData.base = p ? M.lamp : 0; l.color.set(M.flame); l.intensity = l.userData.base; if (p) l.position.set(p[0], p[1] - 0.5, p[2] + 0.35); });
 
@@ -170,7 +171,7 @@ export class World {
     for (const d of [this.glow, this.dust]) if (d) { this.scene.remove(d.points); d.dispose(); }
     this.glow = this.dust = null;
     if (this.wheels) { this.scene.remove(this.wheels.group); this.wheels.group.traverse((o) => o.geometry?.dispose()); this.wheels.brass.dispose(); this.wheels = null; }
-    this.ripples.clear(); this.line = null; this.ending = null; this.isThinking = false; this.alarm.intensity = 0;
+    this.ripples.clear(); this.line = null; this.ending = null; this.isThinking = this.isActing = false; this.alarm.intensity = 0;
   }
 
   /** Thief back at the start, door shut. */
@@ -180,7 +181,7 @@ export class World {
     if (this.stage) this.guards.forEach((g) => { g.from = null; g.c.group.visible = true; if (g.c.staff) g.c.staff.visible = true; this.setGuard(g, g.spec.state, true); });
     this.thief.place(...(this.L.thief || [x, PATH_Z, RIGHT - 0.35])); this.thief.pose = this.stage ? 'stand' : 'crouch'; this.thief.group.visible = true;
     this.partner.place(...this.L.partner); this.partner.pose = this.L.partnerPose || 'crouch'; this.partner.group.visible = true;
-    this.haveli.open(0); this.door = 0;
+    this.haveli.open(0); this.door = 0; this.mithu.home(this);
   }
 
   // ---- story beats --------------------------------------------------------------------------------
@@ -267,12 +268,12 @@ export class World {
     if (this.stage && g.state === 'posted') { this.stage.guard(this, g, dt); return; }
     const age = this.time - g.since;
     if (g.route) {
-      if (g.state === 'distracted' && age < 0.45) c.heading = this.face(p, this.thief.group.position);
+      if (g.state === 'distracted' && age < 0.45) c.heading = this.face(p, this.mithu.pos);
       else if (go(...g.route[0], g.state === 'awake' ? (spec.chase ? 2.7 : 1.6) : 1.9)) { g.route.shift(); if (!g.route.length) { g.route = null; g.arrived = this.time; } }
       return;
     }
     if (g.state === 'awake') {
-      const q = this.thief.group.position;
+      const q = this.ending ? this.thief.group.position : this.mithu.pos; // first the voice, then whoever sent it
       c.heading = this.face(p, q);
       if (this.ending?.outcome === 'caught' && Math.hypot(q.x - p.x, q.z - p.z) > 1.35) go(q.x, q.z + 0.05, 2.7);
     } else if (g.state === 'watching') c.heading = spec.h + Math.sin(this.time * 0.6) * 0.35;
@@ -297,34 +298,55 @@ export class World {
 
   // ---- the line -------------------------------------------------------------------------------
 
-  thinking(on) { this.isThinking = !!on; }
+  /** Mithu rehearses the line. */
+  thinking(on) { if (on) this.rewind(); this.isThinking = !!on; if (on) this.isActing = false; }
+
+  /** The player is performing the line: the thief whispers it to Mithu. */
+  acting(on) { if (on) this.rewind(); this.isActing = !!on && !this.line; if (on) this.isThinking = false; }
+
+  /** After an ending, everybody goes back to the start. */
+  rewind() { if (!this.ending) return; this.settle?.(); this.line = this.ending = null; this.guards.forEach((g) => this.setGuard(g, g.spec.state || 'asleep', true)); this.home(); }
+
+  /** Page pixels just above the head of 'parrot', 'thief', 'meera', 'guard' or 'noble'. seen is false when that point is off the picture. */
+  at(kind) {
+    const c = { thief: this.thief, meera: this.partner, partner: this.partner, guard: (this.guards.find((g) => g.state === 'awake') || this.guards[0])?.c, noble: this.noble?.c }[kind];
+    if (!c && kind !== 'parrot') return null;
+    const v = kind === 'parrot' ? this.mithu.bird.crown(new THREE.Vector3()) : c.at('head', new THREE.Vector3(), 0, 0.42, 0);
+    v.project(this.camera); const b = this.canvas.getBoundingClientRect();
+    return { x: b.left + (v.x + 1) / 2 * b.width, y: b.top + (1 - v.y) / 2 * b.height, seen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && (!c || c.group.visible) };
+  }
 
   startLine(durationS) {
     this.settle?.();
-    this.isThinking = false; this.ending = null; this.home();
-    this.line = { at: this.time, duration: durationS, state: 'silence', level: 0, u: 0, heard: performance.now() };
+    this.isThinking = this.isActing = false; this.ending = null; this.home();
+    this.line = { at: this.time, duration: durationS, state: 'silence', level: 0, u: 0, f: 0, heard: performance.now() };
   }
 
   update({ t, duration, state, level }) {
     if (!this.line) this.startLine(duration);
     const wait = this.L.delay || 0, f = clamp(t / (duration || 1));
-    Object.assign(this.line, { state, level, u: ease(clamp((f - wait) / (1 - wait)) * 0.94 + 0.03 * f), heard: performance.now() });
+    Object.assign(this.line, { state, level, f, u: ease(clamp((f - wait) / (1 - wait)) * 0.94 + 0.03 * f), heard: performance.now() });
   }
 
   finish(outcome) {
     this.settle?.();
-    const seconds = (this.stage?.seconds || { success: 3.2, caught: 2.1, retry: 1.7 })[outcome] ?? 1;
+    const seconds = (this.stage?.seconds || { success: 4.6, caught: 2.9, retry: 3.4 })[outcome] ?? 1;
+    const bird = this.mithu.pos.x;
+    if (this.L.follow && this.line) { // he has kept up out of sight, so that nobody has to watch a long walk
+      const x = outcome === 'success' ? this.haveli.door.x - 5.4 : bird - 3.3, p = this.thief.group.position;
+      if (x > p.x && !this.ending) this.thief.place(x, PATH_Z, RIGHT - 0.35);
+    }
     const from = [this.thief, this.partner].map((c) => c.group.position.clone());
-    this.isThinking = false;
+    this.isThinking = this.isActing = false;
     this.ending = { outcome, at: performance.now(), seconds, from };
     if (this.line) this.line.state = 'silence';
     if (outcome === 'caught' && !this.guards.some((g) => g.state === 'awake')) {
-      const near = [...this.guards].sort((a, b) => Math.abs(a.c.group.position.x - from[0].x) - Math.abs(b.c.group.position.x - from[0].x))[0];
+      const near = [...this.guards].sort((a, b) => Math.abs(a.c.group.position.x - bird) - Math.abs(b.c.group.position.x - bird))[0];
       this.setGuard(near, 'awake');
     }
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.settle?.(), seconds * 1000); // a timer, so a hidden tab still finishes
-      this.settle = () => { clearTimeout(timer); this.settle = null; if (this.ending) { this.ending.at = 0; this.pose(1); } resolve(); };
+      this.settle = () => { clearTimeout(timer); this.settle = null; if (this.ending) { this.ending.at = -Infinity; this.pose(1); } resolve(); };
     });
   }
 
@@ -334,12 +356,12 @@ export class World {
     this.endAt = u;
     if (this.stage) { this.stage.end(this, u, outcome, from); return; }
     if (outcome === 'success') {
-      if (u < 0.25) { T.pose = 'celebrate'; T.heading = 0.45; P.pose = 'celebrate'; P.heading = 0; return; } // a moment of joy first
-      u = (u - 0.25) / 0.75;
+      if (u < 0.22) { T.pose = 'crouch'; T.heading = RIGHT - 0.2; P.pose = 'stand'; P.heading = -0.35; return; } // Mithu lands on Meera, and there is a moment of joy
+      u = (u - 0.22) / 0.78;
       this.door = ease(u / 0.26);
       this.haveli.open(this.door);
       if (this.wheels) { const f = ease((u - 0.02) / 0.2); this.wheels.group.position.y = mix(this.wheels.y, 0.36, f * f); this.wheels.group.rotation.x = -f * 0.5; this.wheels.group.position.z = WALL_Z + 0.04 + f * 0.62; this.wheels.group.position.x = d.x + f * 0.9; }
-      [[P, from[1], 0.14, 0.7], [T, from[0], 0.2, 1]].forEach(([c, a, start, end]) => {
+      [[P, from[1], 0.3, 0.72], [T, from[0], 0, 1]].forEach(([c, a, start, end]) => {
         const v = clamp((u - start) / (end - start)), turn = 0.55, gate = d.z + 0.55;
         c.pose = 'crouch';
         if (v < turn) { const k = ease(v / turn); c.group.position.set(mix(a.x, d.x, k), 0, mix(a.z, gate, k)); if (v > 0) c.heading = Math.atan2(d.x - a.x, gate - a.z); }
@@ -352,8 +374,7 @@ export class World {
       const g = this.guards.find((x) => x.state === 'awake');
       if (g) T.heading = this.face(T.group.position, g.c.group.position);
     } else {
-      T.pose = 'crouch'; T.heading = u < 0.92 ? -RIGHT : RIGHT - 0.35;
-      T.group.position.x = mix(from[0].x, this.L.path[0], ease(u / 0.92)); T.group.position.z = PATH_Z;
+      T.pose = 'crouch'; T.heading = RIGHT - 0.35; // Mithu covers for himself on a ring, see mithu.js
     }
   }
 
@@ -374,13 +395,16 @@ export class World {
   aim(dt) {
     const { L } = this, [cx, wide, high] = L.view, [w, h] = this.tight ? L.small : [wide, high];
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const goal = this.isThinking || this.line?.state === 'whisper' ? 1 : 0;
+    const goal = this.isThinking || this.line?.state === 'whisper' ? 1 : 0, talk = this.isActing && !this.calm ? 1 : 0;
+    this.near += (talk - this.near) * (1 - Math.exp(-dt * 3));
+    const near2 = ease(this.near);
     this.push += (goal - this.push) * (1 - Math.exp(-dt * 1.8));
     const zoom = this.calm ? 1 : 1 - 0.07 * this.push;
-    const distance = Math.max(w / this.room.w, h / this.room.h) * this.size[1] / (2 * tan) * zoom * (1 - 0.3 * this.close);
+    const wideShot = Math.max(w / this.room.w, h / this.room.h), twoShot = Math.max(1.7 / this.room.w, 1.6 / this.room.h);
+    const distance = mix(wideShot * zoom, twoShot, near2) * this.size[1] / (2 * tan) * (1 - 0.3 * this.close);
     // Wide screens show the whole level. Long or narrow ones follow the thief.
     // Outcomes come closer, so that the faces show.
-    const e = this.ending, [c0, c1] = this.stage?.closeup || [0, 0.24], near = !e || this.calm ? 0 : e.outcome === 'success' ? ease((this.endAt - c0) / 0.09) * (1 - ease((this.endAt - c1) / 0.16)) : e.outcome === 'caught' ? ease(this.endAt / 0.3) : 0;
+    const e = this.ending, [c0, c1] = this.stage?.closeup || [0, 0.24], near = !e || this.calm ? 0 : e.outcome === 'success' ? ease((this.endAt - c0) / 0.09) * (1 - ease((this.endAt - c1) / 0.16)) : e.outcome === 'caught' ? ease(this.endAt / 0.3) : L.hoops && this.endAt < 0.62 ? 0.55 : 0, ring = e?.outcome === 'retry';
     this.close += (near - this.close) * (1 - Math.exp(-dt * 7));
     this.reach = this.room.w * tan * distance / this.size[1] + 1.8;
     let x = cx;
@@ -388,17 +412,18 @@ export class World {
     else    if (L.follow || this.tight) {
       const seen = this.room.w * 2 * tan * distance / this.size[1], lead = seen * 0.2;
       const lo = L.path[0] + seen / 2 - 1.6, hi = Math.max(L.path[1], this.haveli.door.x) + 1.4 - seen / 2;
-      const me = this.thief.group.position.x, g = this.guards.find((k) => k.state === 'awake');
+      const bird = this.line && (!e || e.outcome !== 'success'), me = bird ? this.mithu.pos.x : e?.outcome === 'success' && this.line ? this.partner.group.position.x : this.thief.group.position.x, g = this.guards.find((k) => k.state === 'awake');
       const want = g ? me + clamp((g.c.group.position.x - me) / 2, -seen * 0.36, seen * 0.36) : me + lead; // show both when a guard is up
       x = clamp(want, Math.min(lo, hi), Math.max(lo, hi));
       if (this.tight && this.ending?.outcome === 'success') x = hi;
     }
-    if (this.close > 0.001) x = mix(x, this.thief.group.position.x + (this.stage ? 0.75 : 0.3), 0.8 * this.close);
-    if (!this.calm) x += Math.sin(this.time * 0.22) * 0.07;
+    if (this.close > 0.001) x = mix(x, ring ? this.mithu.pos.x - 0.4 : !this.stage && e?.outcome === 'success' ? this.partner.group.position.x : this.thief.group.position.x + (this.stage ? 0.75 : 0.3), 0.8 * this.close);
+    const T = this.thief.group.position; x = mix(x, T.x + 0.24, near2);
+    if (!this.calm) x += Math.sin(this.time * 0.22) * 0.07 * (1 - near2);
     this.eye = this.eye === null ? x : this.eye + (x - this.eye) * (1 - Math.exp(-dt * (this.calm ? 40 : 4.5)));
-    const pitch = 0.235, yaw = -0.05, y = h * 0.33 - 0.24 * this.close;
-    this.camera.position.set(this.eye + Math.sin(yaw) * distance, y + Math.sin(pitch) * distance, -0.9 + Math.cos(pitch) * distance);
-    this.camera.lookAt(this.eye, y, -0.9);
+    const pitch = 0.235, yaw = -0.05, y = mix(h * 0.33 + (ring ? 0.5 : -0.24) * this.close, 1.42, near2), z = mix(-0.9, T.z, near2);
+    this.camera.position.set(this.eye + Math.sin(yaw) * distance, y + Math.sin(pitch) * distance, z + Math.cos(pitch) * distance);
+    this.camera.lookAt(this.eye, y, z);
     this.scene.fog.near = distance + 1.5; this.scene.fog.far = distance + 34;
     this.moon.target.position.set(this.eye, 0, 0);
     this.moon.position.copy(this.moon.target.position).addScaledVector(MOON, -18);
@@ -419,21 +444,15 @@ export class World {
     const T = this.thief, line = this.line, end = this.ending;
     if (end) this.pose(clamp((now - end.at) / 1000 / end.seconds));
     else if (this.stage) {
-      const sound = line && SOUNDS.includes(line.state) && now - line.heard < 400;
-      this.calmPose = !sound && line?.state !== 'shout';
-      if (!this.calmPose) T.pose = line.state;
       this.stage.act(this);
-    } else if (line) {
-      T.group.position.x = mix(this.L.path[0], this.L.path[1], line.u); T.heading = RIGHT - 0.25;
-      T.pose = line.state === 'shout' || SOUNDS.includes(line.state) ? line.state : line.state === 'silence' ? 'crouch' : 'speak';
-    } else T.pose = this.isThinking ? 'speak' : 'crouch';
-    T.lift = this.isThinking && !this.calm ? 0.05 * Math.sin(this.time * 2.2) : 0;
+    } else { T.pose = this.isActing ? 'chat' : 'crouch'; if (!line) T.heading = this.isActing ? 0.95 : this.L.thief?.[2] ?? RIGHT - 0.35; else T.heading = this.face(T.group.position, this.mithu.pos) * 0.6 + (RIGHT - 0.35) * 0.4; } // he hides and watches
 
     this.guards.forEach((g) => { this.moveGuard(g, dt); g.c.update(dt, this.calm); g.mood.update(dt, g.c.at('head', this.tmp ??= new THREE.Vector3(), 0, 0.14, 0), this.calm);
       if (this.L.follow) g.c.group.visible = Math.abs(g.c.group.position.x - (this.eye ?? 0)) < this.reach; }); // skip people far out of view
     T.update(dt, this.calm); this.partner.update(dt, this.calm);
     if (this.noble) { this.noble.c.update(dt, this.calm); this.noble.mood.update(dt, this.noble.c.at('head', this.tmp, 0, 0.14, 0), this.calm); }
-    if (line && !end) this.ripples.emit(now - line.heard > 400 ? 'silence' : line.state, line.level, T.at('head', this.mouth ??= new THREE.Vector3(), 0, 0.08, 0.2), dt);
+    this.mithu.update(this, dt, this.calm); if (this.L.noBird) this.mithu.bird.root.visible = false;
+    if (line && !end) this.ripples.emit(now - line.heard > 400 ? 'silence' : line.state, line.level, this.mithu.beak, dt);
     this.ripples.update(dt);
 
     const awake = this.guards.find((g) => g.c.lamp.visible);
@@ -457,7 +476,7 @@ export class World {
   }
 
   dispose() {
-    cancelAnimationFrame(this.raf); this.watch.disconnect(); this.clear(); this.ripples.dispose();
+    cancelAnimationFrame(this.raf); this.watch.disconnect(); this.clear(); this.mithu.dispose(); this.ripples.dispose();
     const { map, ...mats } = this.mats;
     for (const x of [...Object.values(map), ...Object.values(mats), ...Object.values(this.marks)]) x.dispose();
     this.moon.shadow.map?.dispose(); this.renderer.dispose();

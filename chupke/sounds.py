@@ -35,6 +35,8 @@ FILES = {
 # Places of each kind in the two label lists: laughter, crying and whimpering, sighing and breathing, coughing.
 CED = {"laugh": (16, 17, 18, 19, 20, 21), "cry": (22, 24, 25, 23), "sigh": (26, 44, 41, 45), "cough": (47, 48)}
 YAM = {"laugh": (13, 14, 15, 16, 17, 18), "cry": (19, 21, 22, 20), "sigh": (23, 39, 36, 40), "cough": (42, 43)}
+WHISPERING = 15  # the same place in CED's list
+BREATH = 0.05     # above this, CED heard whispering. On human actors it was above for 30 of 30 whispers and for 0 of 150 other clips
 YAM_N = 15600
 _lock = threading.Lock()
 
@@ -109,6 +111,17 @@ def stretches(x, words):
         else:
             out.append([i, i])
     return [(round(a * 0.01, 2), round(b * 0.01 + 0.01, 2)) for a, b in out if (b - a + 1) * 0.01 >= SHORT_S]
+
+
+def breath(x, a, b):
+    """A second opinion on whispering, from a recogniser that knows nothing about Sarvam or about listen.py. x is at 16 kHz."""
+    part = x[max(0, int(a * RATE)):int(b * RATE)]
+    if len(part) < RATE // 2 or not np.abs(part).max() > 1e-4:
+        return None
+    try:
+        return float(_ced(part / np.abs(part).max() * 0.5)[WHISPERING])
+    except (ImportError, OSError, RuntimeError):
+        return None
 
 
 @cache
