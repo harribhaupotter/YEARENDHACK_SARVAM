@@ -26,7 +26,7 @@ CAST = {
                     "shubh_en_narration_gentle": "Shubh, gentle narrator"},
         "marathi": {"mrunal_mr_narration": "Mrunal", "mukul_mr_stories": "Mukul"}, "bengali": {"bimal_bn_suspense": "Bimal"}, "punjabi": {"harpreet_pa_narration": "Harpreet"},
         "tamil": {"gokul_ta_narration": "Gokul"}, "telugu": {"kavitha_te_narration": "Kavitha", "tarun_te_narration": "Tarun"}, "kannada": {"suchitra_kn_narration": "Suchitra"},
-        # Pro has no voices of its own for these three, so they borrow Hindi ones, as the docs allow.
+        # The new model has no voices of its own for these three, so they borrow Hindi ones, as the docs allow.
         **{x: {"roopa_hi_narration": "Roopa", "ratan_hi_latenight": "Ratan"} for x in ("gujarati", "odia", "malayalam")},
     },
     "practice": {"hindi": {"lekha_hi": "Lekha, this Mac"}, "english": {"rishi_en": "Rishi, this Mac"}},

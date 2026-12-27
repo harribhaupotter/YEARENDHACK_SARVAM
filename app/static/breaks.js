@@ -34,7 +34,7 @@ function repeats(d) {
 const TEST = { swap: 'Test word: say "Elephant" for "Zebra"' }, WAY = { 'as it is': 'As written', dictionary: 'With a pronunciation dictionary', 'written another way': 'Spelled another way' };
 function fixes(list) {
   if (!list.length) return [];
-  return [h('How to fix a word'), p('The same sentence, sent in different ways. Sarvam says its pronunciation dictionary is for v3 and v4 Flash, but it works on Pro too.'),
+  return [h('How to fix a word'), p('The same sentence, sent in different ways. Sarvam says its pronunciation dictionary is for v3 and v4 Flash, but it works on the new model too.'),
     table('plain', ['Word', 'Sent', 'Said correctly', 'True rate'], list.map((f) => tr(TEST[f.test] ?? f.test, WAY[f.arm] ?? f.arm, of(f), range(f))))];
 }
 

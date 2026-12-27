@@ -58,7 +58,7 @@ tree at sunrise. The words are in `chupke/tale/`, one file for each of the 11 la
 If you chose wrong, the story answers and you choose again. If Mithu slipped, send him again for free or go on.
 No machine here can tell a happy voice from a sad one, so the player's answer is the test. It is kept in the table `chupke_felt`.
 
-**The voices of the story.** Bulbul v3 tells it, v4 Flash is Meera, and v4 Pro is everybody else. Each line is made the first time it
+**The voices of the story.** Bulbul v3 tells it, v4 Flash is Meera, and the model in `TTS_MODEL` is everybody else. Each line is made the first time it
 is needed and then kept, about 15 credits for a whole language. `CHUPKE_VOICE_MAX_CREDITS` stops this spending (default 180). The
 button "Voices" turns them off.
 
@@ -67,7 +67,7 @@ fits and where to be careful, such as short whispers, long whispers, codes or la
 wrong choice still tests the voice. "Fits" means at least 80% of the clips from all games so far were right, and anything under 10
 clips is marked as an early sign. Clips nobody could judge and automatic retests are not counted.
 
-**What 440 clips showed (26 December 2026).** `python -m chupke.sweep 5` had Bulbul v4 Pro say the right line of every scene five
+**What 440 clips showed (26 December 2026).** `python -m chupke.sweep 5` had the new Sarvam model say the right line of every scene five
 times in all 11 languages. Clips that could not be judged are left out, so totals differ. Ranges are 95%.
 
 | Asked for | Came out right | Range |
@@ -107,7 +107,7 @@ inside one. The last number is always the most credits this test may use in tota
 
 **How to fix a word.** `python -m probe.fixes 25` sends a failing sentence as it is, with a pronunciation dictionary, and spelled
 another way, ten times each. On 27 December 2026 a Hindi sentence that starts with "Workshop" was right 0, 10 and 10 times, and
-"₹10,450" in Kannada 0, 0 and 10 times (it says 10,400). Sarvam's page says dictionaries are only for v3 and v4 Flash, but Pro uses them.
+"₹10,450" in Kannada 0, 0 and 10 times (it says 10,400). Sarvam's page says dictionaries are only for v3 and v4 Flash, but the new model uses them.
 
 **Read a page** (`book/`, `app/read.py`). `/read` takes a photo, a PDF or pasted text. Document AI finds the words, language detection
 picks the voice, transliteration writes English words in the page's own script, Bulbul reads, Saaras listens, and Sarvam-105B helps
@@ -115,7 +115,7 @@ to mark what may be wrong. The page is sent to Sarvam. The limit is `CAP` in `bo
 
 **The words** are in `chupke/lines.yaml`, for the first eight scenes and in `chupke/tale/` for the others. The choices are in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
-Hindi voices, because Pro has none of their own.
+Hindi voices, because the new model has none of their own.
 
 **Free play** (`/chupke/free`) has the same scenes with your own words, a choice for every sentence, the microphone, and the voice,
 speed and language settings. The microphone needs a Sarvam key and does not save recordings.

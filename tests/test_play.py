@@ -2,6 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+import config
 from app import main
 from chupke import ending, engine, levels, play, sweep
 from db import store
@@ -108,8 +109,8 @@ def test_every_voice_of_the_story_exists_and_every_line_is_short_enough():
             for part in ("talk", "wrong", "after"):
                 for n in range(len(levels.TALE[lang]["scenes"][level].get(part, []))):
                     text, model, voice, _ = play.say(lang, level, part, n, "mithu")
-                    assert len(text) <= 500 and (model == "bulbul:v4-pro" or "<" not in text)
-                    assert model != "bulbul:v4-pro" or voice in {"mithu", *cases.voices()}, voice
+                    assert len(text) <= 500 and (model == config.MODEL or "<" not in text)
+                    assert model != config.MODEL or voice in {"mithu", *cases.voices()}, voice
 
 
 def test_the_player_can_direct_the_last_scene_and_only_that(api, monkeypatch):
@@ -142,7 +143,7 @@ def test_only_lines_of_the_story_are_spoken(api, monkeypatch, tmp_path):
         asked.append(a)
         return wav
     monkeypatch.setattr(engine.studio.cast, "speech", speech)
-    assert api.get("/api/chupke/say/hindi/banyan/talk/1").status_code == 200 and asked[0][0].startswith("<sad>") and asked[0][1:4] == ("hi-IN", "bulbul:v4-pro", "roopa_hi_companion")
+    assert api.get("/api/chupke/say/hindi/banyan/talk/1").status_code == 200 and asked[0][0].startswith("<sad>") and asked[0][1:4] == ("hi-IN", config.MODEL, "roopa_hi_companion")
     assert api.get("/api/chupke/say/tamil/banyan/talk/3?mithu=gokul_ta_narration").status_code == 200 and asked[1][3] == "gokul_ta_narration"
     assert api.get("/api/chupke/say/tamil/banyan/talk/0?mithu=nobody").status_code == 200 and asked[2][2:4] == ("bulbul:v3", "ishita")
     for bad in ("klingon/banyan/talk/0", "hindi/moon/talk/0", "hindi/banyan/talk/99", "hindi/banyan/talk/-1", "hindi/banyan/line/0"):

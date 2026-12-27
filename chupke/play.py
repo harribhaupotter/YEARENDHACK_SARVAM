@@ -12,6 +12,7 @@ from pathlib import Path
 
 import yaml
 
+import config
 from chupke import engine, levels
 
 KIND = dict(banyan="feel", gate="words", kitchen="feel", sleeping="ways", corridor="words", distraction="ways", code="dial", time="ways", signal="ways", child="order",
@@ -37,8 +38,8 @@ SOUNDS = ("laugh", "cry", "sigh", "cough")
 FELT = {k: v["feelings"] for k, v in yaml.safe_load((Path(__file__).parents[1] / "hear" / "words.yaml").read_text()).items()}
 
 # Who speaks the rest of the story, as (model, voice, credits for 1,000 characters). None of it is judged. The voices without a
-# feeling come from Bulbul v3 and v4 Flash; a line with one needs Pro, the only model that has the tags.
-PRO, FLASH, V3 = ("bulbul:v4-pro", 1), ("bulbul:v4-flash", 2), ("bulbul:v3", 3)
+# feeling come from Bulbul v3 and v4 Flash; a line with one needs config.MODEL, the only model that has the tags.
+FLASH, V3 = ("bulbul:v4-flash", 2), ("bulbul:v3", 3)
 VOICES = {  # speaker: (English, every other language)
     "n": ("ishita", "ishita"), "meera": ("simran_en_customer", "simran_hi_conversation"), "dadi": ("shabana_en_edtech", "roopa_hi_companion"), "cook": ("rustom_en_suspense", "ashok_hi_character"),
     "young": ("ojas_en_social", "advait_hi_character"), "guard": ("dev_en_conversational", "mohit_hi_conversational"), "girl": ("nupur_en_kids", "chhavi_hi_kids"),
@@ -57,7 +58,7 @@ def say(lang, scene, part, n, mithu=None):
     """One line of the story, ready to send: (text, model, voice, credits for 1,000 characters). mithu: the voice he has in this game."""
     who, feel, text = spoken(levels.TALE[lang]["scenes"][scene][part][n])
     voice = mithu if who == "mithu" else VOICES[who][lang != "english"]
-    model, price = V3 if who == "n" else FLASH if who == "meera" and not feel else PRO
+    model, price = V3 if who == "n" else FLASH if who == "meera" and not feel else (config.MODEL, 1)
     return f"<{feel}>{text}" if feel else text, model, voice, price
 
 

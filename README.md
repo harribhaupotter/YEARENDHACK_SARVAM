@@ -40,8 +40,10 @@ You need [uv](https://docs.astral.sh/uv/) and a [Sarvam AI](https://www.sarvam.a
 
    ```bash
    SARVAM_API_KEY=your_key
-   TTS_MODEL=bulbul:v4-pro
+   TTS_MODEL=your_model_id
    ```
+
+   `TTS_MODEL` is the ID of the Sarvam voice model you want to test.
 
 3. Start the site. The first start also installs what it needs.
 
@@ -79,7 +81,7 @@ No tool here can reliably tell a happy voice from a sad one, so for feelings the
 
 ## What we found so far
 
-We had Bulbul v4 Pro say the scenes' lines 440 times across the 11 languages, on 26 December 2026.
+We had Sarvam's new voice model say the scenes' lines 440 times across the 11 languages, on 26 December 2026.
 
 | We asked for | It came out right |
 |---|---|

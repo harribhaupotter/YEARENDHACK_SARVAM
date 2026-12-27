@@ -1,5 +1,5 @@
 """A page of a book, read aloud and checked. Every step is a Sarvam service:
-Document AI finds the text, language detection picks the voice, transliteration rewrites English words that Pro often gets wrong,
+Document AI finds the text, language detection picks the voice, transliteration rewrites English words that the voice often gets wrong,
 Bulbul reads, Saaras listens, and two language models compare the two."""
 import asyncio
 import html
@@ -19,7 +19,7 @@ from runner.clients import to_wav
 from runner.suites import CODES
 
 CAP = 60         # credits for this page in total
-SIZE = 480       # Pro takes 500 characters
+SIZE = 480       # the model takes 500 characters
 MOST = 6000      # characters of one page
 TYPES = {b"%PDF": ("page.pdf", "application/pdf"), b"\x89PNG": ("page.png", "image/png"), b"\xff\xd8\xff": ("page.jpg", "image/jpeg")}
 SKIP = {"page-number", "header", "footer", "image", "image-caption"}
@@ -34,7 +34,7 @@ class Trouble(Exception):
 
 
 def tidy(text):
-    """Only words and punctuation: Pro reads HTML and Markdown marks aloud."""
+    """Only words and punctuation: the model reads HTML and Markdown marks aloud."""
     text = html.unescape(html.unescape(text))
     text = re.sub(r"</t[dh]>|</tr>|<br\s*/?>", ", ", text)
     text = re.sub(r"<[^>\n]{1,200}>|!\[[^\]]*\]\([^)]*\)", "", text)
@@ -99,7 +99,7 @@ class Desk:
         finally:
             con.close()
         if code not in LANG:
-            raise Trouble("Bulbul Pro does not have a voice for this language yet." if code else "The language could not be recognised.")
+            raise Trouble("The voice model does not have a voice for this language yet." if code else "The language could not be recognised.")
         return LANG[code]
 
     async def native(self, text, lang):
@@ -120,7 +120,7 @@ class Desk:
         return LATIN.sub(lambda m: got.get(m[0], m[0]), text)
 
     async def say(self, text, lang, want=None):
-        """One request to Pro, checked like a clip of the wide test. want: the text as printed, when the sent text was changed."""
+        """One request to the model, checked like a clip of the wide test. want: the text as printed, when the sent text was changed."""
         con, cid, want = db(), uuid.uuid4().hex, want or text
         try:
             voice = next(iter(engine.CAST["sarvam"][lang]))

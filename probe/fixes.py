@@ -1,9 +1,9 @@
-"""Can a user repair a word that Pro gets wrong? Two ways: Sarvam's pronunciation dictionary, and writing the word another way.
+"""Can a user repair a word that the new model gets wrong? Two ways: Sarvam's pronunciation dictionary, and writing the word another way.
 
     python -m probe.fixes 25        at most 25 credits. A second run only does the words that are missing
 
-The Pro guide recommends the dictionary, but the dictionary's own page only names v3 and v4 Flash. So a dictionary that says
-"Elephant" for "Zebra" shows without any doubt whether Pro uses it. (On 27 December 2026 it did, 5 times out of 5.)
+The model's guide recommends the dictionary, but the dictionary's own page only names v3 and v4 Flash. So a dictionary that says
+"Elephant" for "Zebra" shows without any doubt whether the model uses it. (On 27 December 2026 it did, 5 times out of 5.)
 """
 import asyncio
 import json
@@ -57,8 +57,8 @@ async def main(cap):
                         path = config.DATA / "probe-clips" / f"fix-{r.request_id}.wav"
                         path.write_bytes(to_wav(x, rate))
                     out.append(row)
-            pro = next(iter(engine.CAST["sarvam"]["english"]))
-            jobs = [one("swap", "dictionary", config.MODEL, pro, "english", ZEBRA, ("elephant",), dict(dict_id=made)) for _ in range(5) if "swap" not in done]
+            voice = next(iter(engine.CAST["sarvam"]["english"]))
+            jobs = [one("swap", "dictionary", config.MODEL, voice, "english", ZEBRA, ("elephant",), dict(dict_id=made)) for _ in range(5) if "swap" not in done]
             for name, pid, word, other, accept in FIX:
                 if name in done:
                     continue
