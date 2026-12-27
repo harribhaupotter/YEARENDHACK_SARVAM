@@ -42,3 +42,14 @@ def test_suites_fit_limits():
         rejected = len(p["text"]) > config.CHAR_LIMIT or not suites.strip_tags(p["text"])
         assert (p["expect_status"] == 400) == rejected, p["id"]
     assert {len(p["text"]) for p in suites.load(ids=["long-limit-500-hi", "long-limit-501-hi"])} == {500, 501}
+
+
+def test_saaras_writes_hai_as_a_six():
+    line = "आपका OTP 482915 है। इसे किसी के साथ share ना करें।"
+    assert "482915 है" in text.mend(line, "आपका OTP 4829156 है। इसे") and "482915 है" in text.mend(line, "आपका OTP 4829156, इसे")
+    assert text.mend(line, "आपका OTP 4829157 है") == "आपका OTP 4829157 है"  # any other digit is still a mistake
+    assert text.mend("OTP 482915 भेजा", "OTP 4829156 भेजा") == "OTP 4829156 भेजा"
+
+
+def test_old_and_new_malayalam_letters_are_the_same_word():
+    assert text.tokens("അവന്\u200d") == text.tokens("അവൻ") != text.tokens("അവന്")

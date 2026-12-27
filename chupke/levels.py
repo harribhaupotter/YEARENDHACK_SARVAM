@@ -13,6 +13,9 @@ Laughs, cries, sighs and coughs follow the same rules, with one more question: d
 """
 import re
 from difflib import SequenceMatcher
+from pathlib import Path
+
+import yaml
 
 from chupke import listen
 from chupke.sounds import ACCUSE, BREATH, SURE as SOUND_SURE
@@ -75,8 +78,38 @@ LEVELS = [
          starters=dict(hindi="यहाँ से चले जाओ। यह मेरी हवेली है।", english="Leave this place. This house is mine."),
          tests="Can one request hold a cry and a sigh?"),
 ]
+KEYS = {k: v.split() for k, v in (x.split(": ") for x in Path(__file__).with_name("tale").joinpath("keys.txt").read_text().splitlines() if x and x[0] != "#")}
+
+
+def _extra(id, title, means, sentences, *facts, listener="Meera"):
+    """A scene that only the story has. Its lines are fixed and may be said in any way, so only a way that was asked for can go wrong."""
+    return dict(id=id, title=title, means=means, sentences=sentences, listener=listener, par=60, guards=[0.5], need=None, any_sound=True, facts=[dict(name=f, accept=KEYS[f]) for f in facts])
+
+
+MORE = [
+    _extra("banyan", "The plan", "we will bring your land back tonight", 2, "land", listener="Dadi"),
+    _extra("gate", "The front gate", "we are the singers and the zamindar is waiting for our song", 2, "singers", "song", listener="The young guard"),
+    _extra("kitchen", "The kitchen", "the fields are dry and our children are hungry", 2, "fields", "children", listener="The cook"),
+    _extra("child", "The little king", "a story about a greedy little king who ends up alone", 4, "king", "parrots", listener="The little girl"),
+    _extra("merchant", "The false zamindar", "I will not sell the land, take your gold and leave", 2, "land", "gold", listener="The merchant"),
+    _extra("crossing", "Run and freeze", "the thief is on the roof, behind the well and in the stable", 5, "roof", "well", listener="The guards"),
+    _extra("truth", "The truth", "the zamindar took your land too, and your paper is here", 2, "land", "paper", listener="The young guard"),
+    _extra("sunrise", "Sunrise", "every family has its land again", 3, "family", "land", listener="The village"),
+]
 SHOWN = ("id", "title", "goal", "brief", "rule", "watch", "tests", "starters", "limit", "par", "sentences", "listener")  # what the page gets
-BY_ID = {x["id"]: x for x in LEVELS}
+BY_ID = {x["id"]: x for x in LEVELS + MORE}
+LINES = yaml.safe_load(Path(__file__).with_name("lines.yaml").read_text())  # {language: what the player reads and Mithu says}
+STORY = yaml.safe_load(Path(__file__).with_name("story.yaml").read_text())  # the words of the report, and an older telling that the clips in hear/ still use
+for _x in LINES.values():  # the key words in the other languages. Every script is different or close enough to share one list
+    for _f, _forms in zip([f for x in LEVELS for f in x["facts"]], _x["hear"]):
+        _f["accept"] = _f["accept"] + _forms
+
+TALE = {k: yaml.safe_load(Path(__file__).with_name("tale").joinpath(f"{k}.yaml").read_text()) for k in LINES}  # the whole story: 16 scenes in 4 acts
+
+
+def line(lang, level_id):
+    """What Mithu says in a scene."""
+    return LINES[lang]["scenes"].get(level_id, {}).get("line") or TALE[lang]["scenes"][level_id]["line"]
 
 
 def shown():
@@ -230,6 +263,7 @@ def as_heard(parts, moments):
 def check_parts(parts, where, moments, breath=None):
     """breath(start, end) is the second judge. When it disagrees that a voice slipped, the answer is "unclear"."""
     out = []
+    second_judge = lambda a, b: breath(a, b) if breath else None  # None: the piece is too short, or the judge could not run
     for p, (a, b) in zip(parts, where):
         room = EDGE_S if b - a > 4 * EDGE_S else 0
         ms = [m for m in moments if a + room <= m["t"] <= b - room and m["state"] != "silence"]
@@ -239,13 +273,14 @@ def check_parts(parts, where, moments, breath=None):
         if p["state"] == "whisper" and heard != "unclear":
             broke = breaks(ms, "whisper")
             heard, at = (broke[1], broke[0]) if broke else ("whisper", a)
-        second = breath(a, b) if breath and heard != p["state"] and "whisper" in (heard, p["state"]) and heard != "unclear" else None
+        second = second_judge(a, b) if heard != p["state"] and "whisper" in (heard, p["state"]) and heard != "unclear" else None
         if second is not None and (second > BREATH) == (p["state"] == "whisper"):
             heard = "unclear"
-        if heard == "unclear" and second is None and breath and p["state"] == "normal" and ms and breath(a, b) <= BREATH:
+        soft = second if second is not None else second_judge(a, b) if heard == "unclear" and ms else None
+        if heard == "unclear" and second is None and p["state"] == "normal" and soft is not None and soft <= BREATH:
             heard = "normal"  # nothing whispered in it, and nobody asked for a whisper
         # The judges disagree. The report says "unclear", but a guard sleeps through what the better judge calls a whisper.
-        quiet = heard == "unclear" and p["state"] == "whisper" and bool(breath) and bool(ms) and (second if second is not None else breath(a, b)) > BREATH
+        quiet = heard == "unclear" and p["state"] == "whisper" and bool(ms) and soft is not None and soft > BREATH
         out.append(dict(text=p["text"], asked=p["state"], heard=heard, ok=None if heard == "unclear" else heard == p["state"], quiet=bool(quiet), at=round(at, 2),
                         start=a, end=b, share={k: round(v, 2) for k, v in share.items()}))
     return out
@@ -282,7 +317,7 @@ def direct_sounds(level, parts, asked):
             wrong = dict(cough="The cough came before he looked at the moon." if mine[0] < lo else "The cough came at the very end, with nothing left to say to cover Meera's steps.",
                          laugh="The laugh came too late. Put it before the first sentence.", cry="Put the cry before the first sentence, or he will know it is a parrot.", sigh="Put the sigh after the first sentence, not before it.")[k]
         out.append((spec, good if good is not None else mine[0] if mine else None, wrong))
-    loud = [] if wanted else asked
+    loud = [] if wanted or level.get("any_sound") else asked
     return out, loud
 
 
@@ -434,7 +469,7 @@ def judge(level, script, code, moments, duration, transcript, heard_words, attem
     digits = None
     if level["id"] == "code":
         spoken = [T.NORMAL_DIGITS.get(w, w) for w in T.words(transcript or "")]
-        digits = "".join(w for w in spoken if w.isdigit())[:4] if transcript is not None else ""
+        digits = "".join(w for w in spoken if w.isdigit()) if transcript is not None else ""
     return dict(outcome=outcome, fault=first[1] if first else None, kind=first[2] if first else None, headline=headline,
                 detail=first[4] if first else "Every sentence landed the way the scene needed.", events=events, parts=checked, sounds=heard_sounds, words=heard_words,
                 end=round(end, 2), you=dict(total=total(you), rows=you), voice=dict(total=total(voice), rows=voice),

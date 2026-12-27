@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Why this game exists</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/play/play.css">
+</head>
+<body class="read">
+<header><a href="/">Home</a><a class="go" href="/chupke">Play</a></header>
+<main>
+<h1>If Mithu does not really whisper, the guard wakes up.</h1>
+<p>Mithu the parrot speaks with Bulbul, Sarvam's AI voice. Bulbul can be told to whisper, shout, laugh, cry, sigh or cough. In a phone call or an audiobook, nobody notices at once when it does not. Here you do, because you get caught.</p>
+<h2>What one tap does</h2>
+<ol>
+  <li><b>You choose how Mithu says the line.</b> The words stay the same, so only the way of speaking is tested.</li>
+  <li><b>Two judges listen to the clip.</b> Did he whisper when you asked? Did the cough come where it was written? Did the words survive?</li>
+  <li><b>Your mistake and the voice's mistake are kept apart.</b> A wrong choice gets you caught, and never counts against the voice.</li>
+  <li><b>A slip is tried again.</b> The same line is sent five more times, to rule out bad luck. Then one thing is changed at a time, to see what fixes it.</li>
+</ol>
+<h2>Eight scenes, eight questions</h2>
+<ul id="ask"></ul>
+<p>Every scene exists in 11 languages with the same meaning, so languages can be compared.</p>
+<p class="end"><a class="go" href="/chupke">Play</a><a href="/chupke/findings">See what we found</a></p>
+</main>
+<script type="module">
+const s = await (await fetch('/api/chupke')).json();
+document.querySelector('#ask').replaceChildren(...s.levels.map((x) => { const li = document.createElement('li'), b = document.createElement('b'), i = document.createElement('span'); b.textContent = x.title; i.textContent = x.tests; li.append(b, i); return li; }));
+</script>
+</body>
+</html>

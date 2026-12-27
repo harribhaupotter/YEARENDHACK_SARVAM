@@ -24,6 +24,10 @@ CAST = {
                   "ratan_hi_latenight_warm": "Ratan, warm", "sanchita_enhi_companion": "Sanchita, companion", "ashok_hi_news": "Ashok, news reader"},
         "english": {"neha_en_latenight": "Neha, late-night radio", "chandrika_en_stories": "Chandrika, storyteller", "aparna_en_companion": "Aparna, companion",
                     "shubh_en_narration_gentle": "Shubh, gentle narrator"},
+        "marathi": {"mrunal_mr_narration": "Mrunal", "mukul_mr_stories": "Mukul"}, "bengali": {"bimal_bn_suspense": "Bimal"}, "punjabi": {"harpreet_pa_narration": "Harpreet"},
+        "tamil": {"gokul_ta_narration": "Gokul"}, "telugu": {"kavitha_te_narration": "Kavitha", "tarun_te_narration": "Tarun"}, "kannada": {"suchitra_kn_narration": "Suchitra"},
+        # The new model has no voices of its own for these three, so they borrow Hindi ones, as the docs allow.
+        **{x: {"roopa_hi_narration": "Roopa", "ratan_hi_latenight": "Ratan"} for x in ("gujarati", "odia", "malayalam")},
     },
     "practice": {"hindi": {"lekha_hi": "Lekha, this Mac"}, "english": {"rishi_en": "Rishi, this Mac"}},
 }
@@ -31,7 +35,9 @@ CAST = {
 NORMAL = {
     "hindi": "आज सुबह बाज़ार में बहुत भीड़ थी। मैंने दो किलो आलू और थोड़ी सी मिठाई खरीदी। शाम को हम सब साथ बैठकर खाना खाएँगे।",
     "english": "The market was very crowded this morning. I bought two kilos of potatoes and some sweets. In the evening we will all sit down and eat together.",
+    **{x: d["normal"] for x, d in levels.LINES.items() if "normal" in d},
 }
+TESTED = ("hindi", "english")  # the fixed test and the studies have their lines in these two
 FIXED = [
     dict(level="sleeping", name="One whispered sentence", hindi="<whisper>मीरा, बाएँ दरवाज़े से जाओ।", english="<whisper>Meera, take the left door."),
     dict(level="corridor", name="Five whispered sentences, one tag",
@@ -59,12 +65,14 @@ class Problem(Exception):
 
 
 class Studio:
-    def __init__(self):
+    def __init__(self, run="chupke", cap=None):
+        self.run, self.cap = run, cap  # whose credits are spent, and the most it may spend. None: the game's own limit
         self.tts = self.http = None
         self.player, self.quiet = asyncio.Semaphore(3), asyncio.Semaphore(1)  # retests never use the player's places
         self.locks, self.bases, self.jobs, self.checking = {}, {}, set(), set()
         self.fixed = dict(running=False, done=0, total=0, error=None)
         self.brain = brain.Brain(self.budget)
+        self.cast = brain.Brain(lambda con: Budget(con, "chupke-voices", "live", config.CHUPKE_VOICE_CREDITS))  # the other people in the story. They cannot use up the credits for Mithu
 
     def _open(self):
         if self.tts is None:
@@ -76,15 +84,15 @@ class Studio:
             j.cancel()
         await asyncio.gather(*self.jobs, return_exceptions=True)
         await self.brain.close()
+        await self.cast.close()
         if self.tts:
             await self.tts.close()
             await self.http.aclose()
         self.tts = self.http = None
 
-    @staticmethod
-    def budget(con):
+    def budget(self, con):
         try:
-            return Budget(con, "chupke", "live", config.CHUPKE_CREDITS)
+            return Budget(con, self.run, "live", self.cap or config.CHUPKE_CREDITS)
         except SystemExit as e:  # meant for the command line. Here it would stop the whole server
             raise Problem(str(e)) from None
 
@@ -100,7 +108,8 @@ class Studio:
             await asyncio.sleep(min(6, r.retry_after or 2 ** attempt))
 
     async def transcribe(self, con, mode, wav, seconds, lang, spoken, marks=None):
-        """(transcript, [{text, start, end}]). No hint of the expected words is given: that would hide mistakes."""
+        """(transcript, [{text, start, end}]). No hint of the expected words is given: that would hide mistakes.
+        codemix writes some native words in English letters in the other languages ("Pradip-এর"), so they are asked for in their own script."""
         if mode == "practice":
             return spoken, marks and marks["words"]  # the practice voice always says its words
         self._open()
@@ -109,7 +118,7 @@ class Studio:
         for attempt in range(1, 4):
             self.budget(con).reserve("asr", seconds)
             r = await self.http.post("/speech-to-text", files={"file": ("clip.wav", wav, "audio/wav")},
-                                     data=dict(model="saaras:v4", mode="codemix", language_code=CODES[lang], timestamp_granularity="word"))
+                                     data=dict(model="saaras:v4", mode="codemix" if lang in TESTED else "transcribe", language_code=CODES[lang], timestamp_granularity="word"))
             if r.status_code == 200:
                 body = r.json()
                 words = [w for w in body.get("words") or [] if None not in (w.get("start"), w.get("end"))]
@@ -281,7 +290,7 @@ class Studio:
                 "SELECT level, lang, voice, COUNT(*) FROM chupke_turns WHERE source='study' AND mode=? GROUP BY 1,2,3", [mode])}
         finally:
             con.close()
-        return [(arm, lang, v) for arm in arms or studies.ARMS for lang in ("hindi", "english") for v in CAST[mode][lang] for _ in range(takes - have.get((arm, lang, v), 0))]
+        return [(arm, lang, v) for arm in arms or studies.ARMS for lang in TESTED for v in CAST[mode][lang] for _ in range(takes - have.get((arm, lang, v), 0))]
 
     async def run_studies(self, mode, takes, arms=None):
         """Arms are mixed, so a slow minute at Sarvam cannot favour one of them."""

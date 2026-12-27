@@ -287,6 +287,7 @@ def stuck(toks):
 
 def misread(ref_text, heard):
     """True if a long number in the script never appears exactly. Digits spoken one by one are joined first."""
+    heard = words.mend(ref_text, heard)
     runs, cur = [], ""
     for t in [words.words(w)[0] if words.words(w) else "" for w in words.tokens(heard)] + [""]:
         t = words.NORMAL_DIGITS.get(t, t)
@@ -302,6 +303,7 @@ def misread(ref_text, heard):
 
 def transcript_facts(ref_text, heard, sent):
     """Word checks shared by every test."""
+    heard = words.mend(ref_text, heard)
     ref = re.sub(r"(?<=\b\d) (?=\d\b)", "", suites.strip_tags(ref_text))  # "4 8 2 9" is one number
     nums = dict.fromkeys(n for n in words.tokens(ref) if n.isdigit() and len(n) >= 4)
     cmp = words.compare([ref], heard, [dict(name=n, accept=[n]) for n in nums])

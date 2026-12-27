@@ -6,7 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css">
 <style>
-nav{display:flex;gap:16px;margin-right:auto}.bar h1{margin-right:12px}a{color:inherit}
+.bar nav{display:flex;gap:16px;margin-right:auto}.bar h1{margin-right:12px}a{color:inherit}
 td,th{border-bottom:1px solid var(--line);padding:7px 14px 7px 0!important;text-align:left;vertical-align:top}table{border-collapse:collapse;border-spacing:0}td{font-variant-numeric:tabular-nums}
 td small{display:block;color:var(--mute)}.ear button{padding:10px 18px}.item p{margin:4px 0}.item h3{margin:0 0 4px;font-size:1rem}
 #answers{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));align-items:start}
@@ -22,7 +22,7 @@ progress{width:220px;accent-color:var(--focus)}
 </style>
 </head>
 <body><main>
-<div class="bar"><h1>Insights</h1><nav><a href="/chupke">Back to the game</a></nav>
+<div class="bar"><h1>Whispers and sounds</h1><nav><a href="/chupke">Back to the game</a></nav>
   <select id="mode" aria-label="Voice service"><option value="sarvam">Sarvam</option><option value="practice">Practice voice</option></select>
   <a class="btn" id="save">Save as Markdown</a><a class="btn" id="pack">Pack for Sarvam, with clips</a></div>
 <div id="mock" hidden>These numbers are from the practice voice on this Mac. They say nothing about Sarvam.</div>
@@ -184,4 +184,5 @@ document.addEventListener('keydown', (e) => {
   const k = { w: 'whisper', n: 'normal', s: 'shout', x: 'mixed' }[e.key.toLowerCase()], b = [...keys].find((x) => x.dataset.ear === k); if (b && !b.hidden && !b.disabled) b.click();
 });
 all();
-</script></body></html>
+</script><script type="module" src="/static/site.js"></script>
+</body></html>

@@ -6,6 +6,7 @@ import { Dots, Mist, Mood, Ripples } from './world/fx.js';
 import { BAY, Haveli, WALL_Z, materials } from './next/haveli.js';
 import { Mithu } from './world/mithu.js';
 import { MOODS, STAGES } from './world/scenes.js';
+import { Village } from './world/village.js';
 
 const MOON = new THREE.Vector3(0.22, -0.66, 0.72).normalize(); // direction the moonlight travels
 const RIGHT = Math.PI / 2;
@@ -67,6 +68,53 @@ const LEVELS = {
     view: [0.1, 9, 3.6], small: [5, 3.7], focus: -0.9, rugs: [[-0.4, 0.35, 6.4, 1.9]], lanterns: [[-4.6, 2.95, -1.4], [1.7, 2.95, -1.4], [4.95, 2.95, -1.4]], urns: [[-4.6, -1.8, 1]],
     columns: [[-2.3, -1.1]], curtain: '#c4d2ff',
   },
+  // The places of the story that are only talk, or are played in their own way. cast: who else is there, see wear() in character.js.
+  banyan: {
+    stage: 'meet', mood: 'sunset', village: true, exit: 'stay', path: [-2, 2], doorX: 6.5, thief: [-1.5, -0.35, 0.9], partner: [-0.15, -0.75, 0.75], guards: [],
+    cast: [{ who: 'dadi', kind: 'partner', x: 1.35, z: -0.55, h: -0.75, cloth: '#efe6d6', hair: '#d8d4d0', size: 0.95 }],
+    view: [0, 8.8, 3.7], small: [4.6, 3.6], focus: 0, lanterns: [[-1.1, 1.4, -3.2]],
+  },
+  gate: {
+    stage: 'meet', mood: 'court', disguise: true, exit: 'open',
+    bays: ['jaali', 'niche', 'jaali', 'door', 'jaali', 'niche', 'jaali'], door: 3, doorX: 0.9, path: [-2.4, 2], thief: [-1.75, -0.1, 1.2], partner: [-0.65, -0.75, 0.9], guards: [{ x: 1.95, z: -0.95, h: -0.75, state: 'posted' }],
+    view: [0.1, 8.6, 3.6], small: [4.8, 3.6], focus: 0.15, rugs: [], lanterns: [[-0.55, 2.95, -1.5], [2.35, 2.95, -1.5]], urns: [[-3.1, -1.9, 1]], planters: [[3.6, -1.75, 1], [-2.4, -1.85, 0.85]],
+  },
+  kitchen: {
+    stage: 'meet', mood: 'fire', disguise: true, decor: 'kitchen', exit: 'stay',
+    bays: ['niche', 'jaali', 'niche', 'niche', 'door', 'niche', 'jaali'], door: 4, doorX: 5.1, path: [-2.4, 2], thief: [-1.5, 0.05, 1.1], partner: [-0.55, -0.7, 0.9], guards: [],
+    cast: [{ who: 'cook', kind: 'noble', x: 1.05, z: -0.45, h: -0.7, cloth: '#e8dcc4', hair: '#c9c4c0' }],
+    view: [0.2, 8.6, 3.6], small: [4.6, 3.6], focus: 0, rugs: [], lanterns: [[0.2, 2.95, -1.5], [-2.6, 2.95, -1.5]], urns: [],
+  },
+  child: {
+    stage: 'meet', mood: 'party', disguise: true, decor: 'bedroom', exit: 'stay',
+    bays: ['niche', 'jaali', 'niche', 'open', 'niche', 'jaali', 'door'], door: 6, doorX: 7.4, path: [-2.4, 2], thief: [-1.6, 0.1, 1.1], partner: [-0.6, -0.7, 0.9], guards: [],
+    cast: [{ who: 'girl', kind: 'partner', x: 0.75, z: -0.25, h: -0.7, cloth: '#ff9ac0', size: 0.68 }],
+    view: [0, 8.2, 3.5], small: [4.4, 3.5], focus: -0.1, rugs: [[0, 0.3, 5.6, 1.9]], lanterns: [[-1.6, 2.95, -1.5], [3.6, 2.95, -1.5]], urns: [],
+  },
+  merchant: {
+    stage: 'meet', mood: 'dark', disguise: true, exit: 'flee', hide: true, perch: 'dark', gaze: 0.9, hoops: [[-0.75, 2.3, -1.2]],
+    bays: ['jaali', 'open', 'niche', 'open', 'jaali', 'open', 'door'], door: 6, doorX: 7.6, path: [-2.6, 2], thief: [-3.1, -1.5, 1.2], partner: [-2.25, -1.75, 1.2], guards: [], columns: [[-1.75, -0.95]],
+    cast: [{ who: 'merchant', kind: 'noble', x: 1.75, z: -0.4, h: -0.5, cloth: '#3f8f6a' }],
+    view: [0, 8.8, 3.6], small: [5, 3.7], focus: 0, rugs: [], lanterns: [[2.9, 2.95, -1.5]], urns: [[3.6, -1.9, 1]],
+  },
+  crossing: {
+    stage: 'crossing', mood: 'court', disguise: true, perch: 'open', gaze: 0.2, hoops: [[0.3, 2.45, -1.0]],
+    bays: ['jaali', 'open', 'niche', 'open', 'jaali', 'niche', 'door', 'jaali'], door: 6, doorX: 4.3, path: [-2.7, 3.7], thief: [-3.65, 0.2, 1.2], partner: [-2.7, -0.1, 1.2],
+    guards: [{ x: -1.0, z: -1.35, h: 0.4, state: 'posted' }, { x: 1.95, z: -1.35, h: -0.4, state: 'posted' }],
+    view: [0, 10.2, 3.8], small: [5.4, 3.8], focus: 0, rugs: [], lanterns: [[-2.6, 2.95, -1.5], [0.9, 2.95, -1.5], [3.2, 2.95, -1.5]], urns: [[-4.2, -1.9, 1]], moon: -3.4,
+  },
+  truth: {
+    stage: 'meet', mood: 'night', disguise: true, exit: 'open',
+    bays: ['niche', 'open', 'jaali', 'niche', 'door', 'jaali', 'open'], door: 4, doorX: 2.9, path: [-2.4, 2], thief: [-1.5, 0.05, 1.1], partner: [-0.45, -0.65, 0.9], guards: [{ x: 1.6, z: -0.6, h: -0.8, state: 'posted' }],
+    view: [0.3, 8.8, 3.6], small: [4.8, 3.6], focus: 0.1, rugs: [], lanterns: [[1.3, 2.95, -1.5]], urns: [[-2.5, -1.9, 1], [4.6, -1.9, 0.9]],
+  },
+  sunrise: {
+    stage: 'meet', mood: 'dawn', village: true, exit: 'stay', path: [-2, 2], doorX: 6.5, thief: [-1.0, -0.1, 0.4], partner: [0.0, -0.5, 0.3],
+    guards: [{ x: 1.05, z: -0.85, h: -0.3, state: 'posted' }, { x: 4.35, z: -1.5, h: -0.9, state: 'posted' }],
+    cast: [{ who: 'dadi', kind: 'partner', x: -2.1, z: -0.65, h: 0.7, cloth: '#efe6d6', hair: '#d8d4d0', size: 0.95 }, { who: 'zamindar', kind: 'noble', x: 3.35, z: -0.75, h: -1.0, sour: true },
+      { kind: 'partner', x: -3.15, z: -1.1, h: 0.9, cloth: '#6fb0a0' }, { kind: 'thief', x: -4.0, z: -0.5, h: 1.0, cloth: '#d9a45a', guest: true }, { kind: 'partner', x: -3.5, z: 0.25, h: 1.2, cloth: '#e07a5a', size: 0.7 }],
+    view: [0, 9.6, 3.8], small: [5.2, 3.8], focus: 0, lanterns: [],
+  },
 };
 
 export class World {
@@ -98,7 +146,7 @@ export class World {
     this.ripples = new Ripples(scene);
     this.mithu = new Mithu(scene); this.isActing = false; this.near = 0;
 
-    this.time = 0; this.push = 0; this.people = []; this.guards = [];
+    this.time = 0; this.push = 0; this.people = []; this.guards = []; this.cast = [];
     this.clock = performance.now();
     this.watch = new ResizeObserver(() => this.resize());
     this.watch.observe(canvas);
@@ -119,7 +167,7 @@ export class World {
     this.fill.color.set(M.fill[0]); this.fill.intensity = M.fill[1]; this.moon.color.set(M.moon[0]); this.moon.intensity = M.moon[1];
     this.scene.fog.color.set(M.fog); this.renderer.toneMappingExposure = M.exposure;
     const seats = (L.noble ? [L.noble] : L.guards.filter((g) => !g.state).map((g) => [g.x, g.z])).map(([x, z]) => [x, z - 0.02]);
-    this.haveli = new Haveli(this.mats, L.bays, L.doorX - L.door * BAY, { rugs: L.rugs, seats, lanterns: L.lanterns, urns: L.urns, columns: L.columns, planters: L.planters, hoops: L.hoops, moon: L.moon, decor: L.decor, curtain: L.curtain });
+    this.haveli = L.village ? new Village(this.mats, L) : new Haveli(this.mats, L.bays, L.doorX - L.door * BAY, { rugs: L.rugs, seats, lanterns: L.lanterns, urns: L.urns, columns: L.columns, planters: L.planters, hoops: L.hoops, moon: L.moon, decor: L.decor, curtain: L.curtain });
     this.scene.add(this.haveli.root);
     this.lights.forEach((l, i) => { const p = L.lanterns[i]; l.userData.base = p ? M.lamp : 0; l.color.set(M.flame); l.intensity = l.userData.base; if (p) l.position.set(p[0], p[1] - 0.5, p[2] + 0.35); });
 
@@ -137,7 +185,9 @@ export class World {
       this.setGuard(g, spec.state || 'asleep', true);
       return g;
     });
-    this.people = [this.thief, this.partner, ...this.guards.map((g) => g.c)];
+    this.cast = (L.cast || []).map((spec) => { const c = new Character(spec.kind, this.scene).wear(spec); if (spec.guest) c.disguise = true; c.place(spec.x, spec.z, spec.h); return { c, spec }; });
+    this.dash = { u: 0, on: false }; this.talking = null;
+    this.people = [this.thief, this.partner, ...this.guards.map((g) => g.c), ...this.cast.map((x) => x.c)];
     if (this.noble) this.people.push(this.noble.c);
     this.home();
 
@@ -157,7 +207,7 @@ export class World {
     this.people.forEach((p) => p.remove());
     this.guards.forEach((g) => g.mood.dispose());
     this.noble?.mood.dispose(); this.noble = null; this.mist?.dispose(); this.mist = null; this.stage = null; this.beats = {};
-    this.people = []; this.guards = [];
+    this.people = []; this.guards = []; this.cast = [];
     if (this.haveli) { this.scene.remove(this.haveli.root); this.haveli.dispose(); this.haveli = null; }
     for (const d of [this.glow, this.dust]) if (d) { this.scene.remove(d.points); d.dispose(); }
     this.glow = this.dust = null;
@@ -168,7 +218,8 @@ export class World {
   /** Thief back at the start, door shut. */
   home() {
     const [x] = this.L.path;
-    this.beats = {}; this.endAt = 0;
+    this.beats = {}; this.endAt = 0; this.dash = { u: 0, on: false };
+    this.cast.forEach(({ c, spec }) => { c.place(spec.x, spec.z, spec.h); c.group.visible = true; });
     if (this.stage) this.guards.forEach((g) => { g.from = null; g.c.group.visible = true; if (g.c.staff) g.c.staff.visible = true; this.setGuard(g, g.spec.state, true); });
     this.thief.place(...(this.L.thief || [x, PATH_Z, RIGHT - 0.35])); this.thief.pose = this.stage ? 'stand' : 'crouch'; this.thief.group.visible = true;
     this.partner.place(...this.L.partner); this.partner.pose = this.L.partnerPose || 'crouch'; this.partner.group.visible = true;
@@ -176,6 +227,29 @@ export class World {
   }
 
   // ---- story beats --------------------------------------------------------------------------------
+
+  /** Someone says a line of the story: 'mithu', 'meera', 'guard', 'young', 'zamindar' or a name from the cast. null when nobody does. */
+  talk(who, feel) { this.talking = who ? { who, feel } : null; }
+  speaker() {
+    const who = this.talking?.who, c = { meera: this.partner, mithu: this.thief, guard: (this.guards[1] || this.guards[0])?.c, young: this.guards[0]?.c, zamindar: this.noble?.c }[who] || this.cast.find((x) => x.spec.who === who)?.c;
+    return c?.group.visible ? c : null;
+  }
+  /** Whoever talks moves a hand, and shows a little of what they feel. */
+  gesture(c) {
+    const on = this.talking && this.talking.who !== 'mithu' && this.speaker() === c, { feel } = this.talking || {};
+    if (c.kind !== 'guard') c.lift += ((on && feel === 'sad' ? -0.22 : 0) - c.lift) * 0.1 * (c === this.noble?.c ? 0 : 1);
+    if (on && c.seat === null && ['stand', 'guard', 'work'].includes(c.pose)) c.pose = feel === 'fear' && c.kind === 'guard' ? 'shiver' : 'chat';
+  }
+  /** They have left through the door, but the talk goes on: whoever speaks looks back in. */
+  peek() {
+    const who = this.talking?.who, { door } = this.haveli, stays = this.L.exit && this.L.exit !== 'door';
+    if (!who || stays || this.ending?.outcome !== 'success' || this.endAt < 1) return;
+    if (who === 'meera' || who === 'mithu') { this.partner.group.position.set(door.x - 0.34, 0, door.z + 0.3); this.thief.group.position.set(door.x + 0.36, 0, door.z + 0.05); for (const c of [this.partner, this.thief]) { c.group.visible = true; c.heading = -0.25; c.pose = 'crouch'; } }
+    const g = this.guards[0]; // the frightened guard stops at the far end and comes back
+    if (this.id === 'ghost' && who === 'young') { g.c.group.position.set(4.3, 0, 0.1); g.c.heading = -1.1; g.c.group.visible = g.c.staff.visible = g.c.lamp.visible = true; }
+  }
+  /** Crossing the courtyard: u from 0 to 1, on while they run. */
+  run(u, on) { this.dash = { u, on }; }
 
   /** One-off beat of a scene: look, go, amused, suspicious, shiver. Others are ignored. */
   cue(name) {
@@ -300,11 +374,11 @@ export class World {
 
   /** Page pixels just above the head of 'parrot', 'thief', 'meera', 'guard' or 'noble'. seen is false when that point is off the picture. */
   at(kind) {
-    const c = { thief: this.thief, meera: this.partner, partner: this.partner, guard: (this.guards.find((g) => g.state === 'awake') || this.guards[0])?.c, noble: this.noble?.c }[kind];
+    const c = { thief: this.thief, meera: this.partner, partner: this.partner, guard: (this.guards.find((g) => g.state === 'awake') || this.guards[0])?.c, noble: this.noble?.c }[kind] || this.cast.find((x) => x.spec.who === kind)?.c;
     if (!c && kind !== 'parrot') return null;
     const v = kind === 'parrot' ? this.mithu.bird.crown(new THREE.Vector3()) : c.at('head', new THREE.Vector3(), 0, 0.42, 0);
     v.project(this.camera); const b = this.canvas.getBoundingClientRect();
-    return { x: b.left + (v.x + 1) / 2 * b.width, y: b.top + (1 - v.y) / 2 * b.height, seen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && (!c || c.group.visible) };
+    return { x: b.left + (v.x + 1) / 2 * b.width, y: b.top + (1 - v.y) / 2 * b.height, seen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && (c ? c.group.visible : this.mithu.bird.root.visible) };
   }
 
   startLine(durationS) {
@@ -333,7 +407,7 @@ export class World {
     if (this.line) this.line.state = 'silence';
     if (outcome === 'caught' && !this.guards.some((g) => g.state === 'awake')) {
       const near = [...this.guards].sort((a, b) => Math.abs(a.c.group.position.x - bird) - Math.abs(b.c.group.position.x - bird))[0];
-      this.setGuard(near, 'awake');
+      if (near) this.setGuard(near, 'awake');
     }
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.settle?.(), seconds * 1000); // a timer, so a hidden tab still finishes
@@ -399,7 +473,7 @@ export class World {
     this.close += (near - this.close) * (1 - Math.exp(-dt * 7));
     this.reach = this.room.w * tan * distance / this.size[1] + 1.8;
     let x = cx;
-    if (this.stage && this.tight) x = e?.outcome === 'success' && this.endAt > 0.45 ? this.haveli.door.x - w * 0.22 : this.stage.eye(this);
+    if (this.stage && this.tight) x = e?.outcome === 'success' && this.endAt > 0.45 && (!L.exit || L.exit === 'door') ? this.haveli.door.x - w * 0.22 : this.stage.eye(this);
     else    if (L.follow || this.tight) {
       const seen = this.room.w * 2 * tan * distance / this.size[1], lead = seen * 0.2;
       const lo = L.path[0] + seen / 2 - 1.6, hi = Math.max(L.path[1], this.haveli.door.x) + 1.4 - seen / 2;
@@ -438,8 +512,10 @@ export class World {
       this.stage.act(this);
     } else { T.pose = this.isActing ? 'chat' : 'crouch'; if (!line) T.heading = this.isActing ? 0.95 : this.L.thief?.[2] ?? RIGHT - 0.35; else T.heading = this.face(T.group.position, this.mithu.pos) * 0.6 + (RIGHT - 0.35) * 0.4; } // he hides and watches
 
-    this.guards.forEach((g) => { this.moveGuard(g, dt); g.c.update(dt, this.calm); g.mood.update(dt, g.c.at('head', this.tmp ??= new THREE.Vector3(), 0, 0.14, 0), this.calm);
+    this.peek();
+    this.guards.forEach((g) => { this.moveGuard(g, dt); this.gesture(g.c); g.c.update(dt, this.calm); g.mood.update(dt, g.c.at('head', this.tmp ??= new THREE.Vector3(), 0, 0.14, 0), this.calm);
       if (this.L.follow) g.c.group.visible = Math.abs(g.c.group.position.x - (this.eye ?? 0)) < this.reach; }); // skip people far out of view
+    this.cast.forEach(({ c }) => { this.gesture(c); c.update(dt, this.calm); }); this.gesture(this.partner);
     T.update(dt, this.calm); this.partner.update(dt, this.calm);
     if (this.noble) { this.noble.c.update(dt, this.calm); this.noble.mood.update(dt, this.noble.c.at('head', this.tmp, 0, 0.14, 0), this.calm); }
     this.mithu.update(this, dt, this.calm);

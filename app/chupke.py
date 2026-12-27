@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, FiniteFloat
 
 import config
-from chupke import brain, engine, levels, pack, practice, report, sounds, studies
+from chupke import brain, ending, engine, levels, pack, play, practice, report, sounds, studies
 from db import store
 from evaluator import audio
 from runner.budget import BudgetExceeded
@@ -20,7 +20,7 @@ from runner.clients import to_wav
 router = APIRouter()
 PAGES = config.ROOT / "app" / "static" / "chupke"
 Mode = Literal["sarvam", "practice"]
-Lang = Literal["hindi", "english"]
+Lang = Literal["hindi", "english"]  # the fixed test and the microphone
 Scene = Literal["sleeping", "corridor", "distraction", "code", "time", "signal", "party", "ghost"]
 
 
@@ -29,10 +29,33 @@ class Turn(BaseModel):
     level: Scene
     script: str = Field(min_length=1, max_length=config.CHAR_LIMIT)
     voice: str = Field(max_length=100)
-    lang: Lang
+    lang: Literal[tuple(levels.LINES)]
     pace: float = Field(1.0, ge=0.5, le=2.0)
     code: str | None = Field(None, pattern=r"^[0-9]{4}$")
     attempt: int = Field(1, ge=1, le=99)
+
+
+class Send(BaseModel):
+    """One tap in the game: the server knows the words, so the page only names the choice."""
+    lang: str = Field(max_length=20)
+    level: str = Field(max_length=20)
+    choice: int = Field(ge=0, le=9)
+    code: str | None = Field(None, pattern=r"^[0-9]{4}$")
+    attempt: int = Field(1, ge=1, le=99)
+    ways: str | None = Field(None, max_length=60)   # the last scene: a way for every sentence, chosen by the player
+    voice: str | None = Field(None, max_length=100)  # so that Mithu keeps one voice for the whole story
+
+
+class Felt(BaseModel):
+    """What the player heard, before the game said anything about it."""
+    turn: str = Field(max_length=20)
+    kind: Literal["feel", "dial"]
+    heard: str = Field(pattern=r"^([0-9]{4}|happy|sad|angry|none)$")
+
+
+class Night(BaseModel):
+    """The clips of one finished game, in the order they were played."""
+    turns: list[str] = Field(max_length=200)
 
 
 class Normal(BaseModel):
@@ -126,6 +149,12 @@ def price(cost, *args):
 
 @router.get("/chupke")
 def game():
+    return FileResponse(PAGES.parent / "play" / "index.html")
+
+
+@router.get("/chupke/free")
+def free():
+    """The same scenes with your own words, the microphone and every setting."""
     return FileResponse(PAGES / "index.html")
 
 
@@ -148,15 +177,76 @@ def setup():
                 levels=levels.shown(), writers={k: w["name"] for k, w in brain.WRITERS.items()}, reads=brain.OWN)
 
 
+@router.get("/api/chupke/play")
+def play_setup():
+    return dict(live=live(), languages=play.shown())
+
+
+@router.post("/api/chupke/play")
+async def play_turn(body: Send):
+    if body.lang not in levels.LINES or body.level not in play.CHOICES or body.choice >= len(play.CHOICES[body.level]):
+        raise HTTPException(422, "That choice is not part of this scene.")
+    if (body.level == "code") != bool(body.code):
+        raise HTTPException(422, "The code is missing.")
+    if body.ways is not None and not play.fits(body.lang, body.level, body.ways):
+        raise HTTPException(422, "Choose one way of speaking for every sentence.")
+    text, pace = play.script(body.lang, body.level, body.choice, body.code, body.ways)
+    voice = body.voice if body.voice in engine.CAST["sarvam"][body.lang] else play.voice(body.lang)
+    return await fly("sarvam", body.level, text, body.code, voice, body.lang, pace, body.attempt)
+
+
+@router.get("/api/chupke/voice/{lang}")
+def play_voice(lang: str):
+    """Mithu's voice for one whole story."""
+    if lang not in levels.LINES:
+        raise HTTPException(404, "No such language")
+    return dict(voice=play.voice(lang))
+
+
+@router.get("/api/chupke/say/{lang}/{scene}/{part}/{n}")
+async def say(lang: str, scene: str, part: Literal["talk", "wrong", "after"], n: int, mithu: str = ""):
+    """The spoken story. Only its own lines can be asked for, and each is made once and kept."""
+    if lang not in levels.TALE or scene not in play.KIND or not 0 <= n < len(levels.TALE[lang]["scenes"][scene].get(part, [])):
+        raise HTTPException(404, "No such line")
+    voice = mithu if mithu in engine.CAST["sarvam"][lang] else next(iter(engine.CAST["sarvam"][lang]))
+    text, model, speaker, price = play.say(lang, scene, part, n, voice)
+    return FileResponse(await think(lambda b, con: engine.studio.cast.speech(con, text, engine.CODES[lang], model, speaker, price)), media_type="audio/wav")
+
+
+@router.post("/api/chupke/felt")
+def save_felt(body: Felt):
+    con = engine.db()
+    try:
+        row = con.execute("SELECT level, code, payload_json FROM chupke_turns WHERE id=?", [body.turn]).fetchone()
+        kind = play.KIND.get(row["level"]) if row else None
+        if kind != body.kind or (body.kind == "dial") != body.heard.isdigit():
+            raise HTTPException(422, "That answer does not fit this clip.")
+        asked = row["code"] if kind == "dial" else ending.feeling(store.decode(row)["payload"]["text"]) or "none"
+        store.insert(con, "chupke_felt", dict(turn_id=body.turn, kind=kind, asked=asked, heard=body.heard))
+    finally:
+        con.close()
+    return dict(ok=True)
+
+
+@router.post("/api/chupke/ending")
+def get_ending(body: Night):
+    return ending.build(body.turns)
+
+
 @router.post("/api/chupke/turn")
 async def turn(body: Turn):
     need(body.mode)
-    if body.voice not in engine.CAST[body.mode][body.lang]:
+    if body.voice not in engine.CAST[body.mode].get(body.lang, {}):
         raise HTTPException(422, "That voice does not speak this language here.")
     if body.level == "code" and not body.code:
         raise HTTPException(422, "The code is missing.")
+    return await fly(body.mode, body.level, body.script, body.code, body.voice, body.lang, body.pace, body.attempt)
+
+
+async def fly(mode, *line):
+    need(mode)
     try:
-        return await engine.studio.turn(body.mode, body.level, body.script, body.code, body.voice, body.lang, body.pace, body.attempt)
+        return await engine.studio.turn(mode, *line)
     except BudgetExceeded as e:
         raise HTTPException(402, f"The game's credit limit is reached ({e}). Raise CHUPKE_MAX_CREDITS in .env, or use the practice voice.")
     except (engine.Problem, ValueError) as e:
@@ -321,7 +411,7 @@ def get_pack(mode: Mode = "sarvam"):
 
 @router.get("/api/chupke/fixed")
 def fixed_price(mode: Mode, takes: int = 2, langs: str = "hindi,english"):
-    names = [x for x in langs.split(",") if x in engine.NORMAL]
+    names = [x for x in langs.split(",") if x in engine.TESTED]
     if not names or not 1 <= takes <= 10:
         raise HTTPException(422, "Pick a language and 1 to 10 takes")
     clips = sum(len(engine.CAST[mode][x]) for x in names) * len(engine.FIXED) * takes

@@ -1,178 +1,125 @@
-# TTS-Fuzz
+# Chupke (TTS-FUZZ)
 
-Tries to break AI voices in Indian languages, the way real use would. Testing a New TTS model. Mock by default; `--live` spends real credits.
+**A stealth game that tests how well AI voices speak Indian languages.**
 
-## Status
+*Chupke* means "quietly" in Hindi. TTS-FUZZ is what it does: it pushes a text-to-speech (TTS) voice until something breaks,
+then records what went wrong.
 
-Started. The app already calls live Sarvam APIs:
+## What is it about?
 
-- **Text to speech:** `POST /text-to-speech` and `/text-to-speech/stream`, in `runner/clients.py` and `lab/net.py`.
-- **Speech to text:** `POST /speech-to-text`, in `evaluator/asr.py`, to check what was really said.
-- **Text models:** language detection, transliteration, translation, Sarvam 105B, Sarvam Prism and Token Factory, in `chupke/brain.py`.
+An AI voice can say every word correctly and still get it wrong: a whisper that comes out loud, a missing laugh, or a wrong digit
+in a code. Chupke turns finding those mistakes into a game.
 
-Working today: 12 stress tests with their own pages, and a blind arena where people pick the better voice.
+You are a thief in a haveli at night. A zamindar has taken the village's land papers, and you have until sunrise to bring
+them back. You must stay hidden, so Mithu, a talking parrot, carries your messages to your partner Meera.
 
-## Run it
+Mithu speaks with a Sarvam AI voice, and the guards react to **how he really said it**. If you asked for a whisper and the voice
+shouted, that is a slip by the voice, not by you. The game tells you so and keeps the clip as evidence.
+
+## What you can do
+
+- **Play the story:** 16 scenes in 11 languages, with whispers, shouts, laughs, cries, codes and feelings.
+- **See the findings:** what the voice did well, where it slipped, and the clips to prove it.
+- **Run stress tests:** 12 tests for things like long scripts, slow playback and emotion.
+- **Compare voices:** a blind arena, where you vote without knowing which model is speaking.
+- **Read a page aloud:** turn a photo, PDF or pasted text into a recording that is checked for mistakes.
+
+**Languages:** Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/) and a [Sarvam AI](https://www.sarvam.ai/) API key.
+
+1. Create your settings file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Open `.env` and fill in these two lines:
+
+   ```bash
+   SARVAM_API_KEY=your_key
+   TTS_MODEL=your_model_id
+   ```
+
+   `TTS_MODEL` is the ID of the Sarvam voice model you want to test.
+
+3. Start the site. The first start also installs what it needs.
+
+   ```bash
+   ./run.sh
+   ```
+
+4. Open http://127.0.0.1:8001/chupke and play.
+
+> **Good to know:** playing with a Sarvam voice spends real credits. The limits are in `.env`. The site has no login, so do not
+> put it on the public internet with your key.
+
+## Pages
+
+| Page | What it is |
+|---|---|
+| `/` | Home |
+| `/chupke` | The game |
+| `/chupke/free` | Free play, with your own words or your microphone |
+| `/chupke/findings` | What the game found |
+| `/chupke/listen` | Listening scenes, where you judge the voice by ear |
+| `/breaks` | Difficult texts that may break the voice |
+| `/read` | Read a page aloud |
+| `/tests` | Links to every testing tool |
+
+## How it works
+
+1. **You choose** what Mithu says or how he says it.
+2. **Sarvam's voice speaks** the line.
+3. **The game listens.** Speech recognition checks the words, and sound analysis checks for whispers, shouts, laughs and coughs.
+4. **The story reacts.** If the voice slipped, you can send Mithu again for free.
+5. **The result is saved** and added to the findings.
+
+No tool here can reliably tell a happy voice from a sad one, so for feelings the game asks you what you heard.
+
+## What we found so far
+
+We had Sarvam's new voice model say the scenes' lines 440 times across the 11 languages, on 26 December 2026.
+
+| We asked for | It came out right |
+|---|---|
+| A shout | 55 of 55 |
+| A four-digit code | 55 of 55 |
+| A laugh | 52 of 52 |
+| One whispered sentence | 185 of 205 |
+| Four whispered sentences | 31 of 49 |
+
+The main weakness is that **long whispers fade** back into a normal voice.
+
+These results were judged by software and nobody has checked the clips by ear yet. Clips that could not be judged are left out.
+
+## Test from the command line
+
+Test runs use a fake voice and cost nothing unless you add `--live`.
 
 ```bash
-uv venv .venv && uv pip install -p .venv -r requirements.txt
-source .venv/bin/activate
-python -m runner run --dry-run                                  # plan and cost, sends nothing
-python -m runner run --takes 3 --all-speakers --transport stream # mock run
-python -m runner evaluate RUN_ID                                # re-score, no new TTS requests
-uvicorn app.main:app --port 8001                                            # http://127.0.0.1:8001
-python -m pytest -q
+source .venv/bin/activate                  # or .venv-game, if ./run.sh created that one
+python -m runner run --dry-run             # show the plan and the cost
+python -m runner run --takes 3             # free run with the fake voice
+python -m runner run --live --max-credits 5 --prompt fin-otp-enhi   # real run, at most 5 credits
+python -m pytest -q                        # check the code
 ```
 
-Live: `python -m runner run --live --max-credits 5 --prompt fin-otp-enhi`. Put the key in `.env`.
+## Project folders
 
-Filters: `--category financial_entities`, `--prompt fin-otp-enhi`. Control run: `--model NAME`, with its rate in `.env`.
-
-## Chupke, the stealth game
-
-A thief and their partner Meera are inside a haveli at night. The thief must stay hidden, so Mithu, a talking parrot, carries
-the messages. Mithu speaks with a Sarvam voice, and the guards react to **how he really said it**. Open
-http://127.0.0.1:8001/chupke. The insights are at `/chupke/findings`.
-
-**How to play.** The game explains itself on the first visit, and again under **How to play**.
-
-1. Read the goal. Each scene has one goal and one rule.
-2. Choose Whisper, Full voice or Shout for each sentence. Some scenes also need a laugh, cough, cry or sigh in the right place.
-   Or say the line into the microphone, and the choices are set to match you. This needs a Sarvam key. The first time, you also
-   read one text in your normal voice. Recordings are not saved.
-3. Send Mithu and watch the guards. The result says whether it was your choice or the voice, and what the line taught us.
-
-Mithu gets the voice that has been played least, so the findings cover all of them. Settings has the voice, language and speed.
-
-| Scene | What you must do | What it tests |
-|---|---|---|
-| Sleeping guard | Whisper one direction | Does `<whisper>` work at all? |
-| Long gallery | Whisper several sentences | How long does a whisper last? |
-| Distraction | Shout at the guard, then whisper to Meera | Can the voice switch inside one request? |
-| Secret code | Whisper four digits | Do numbers survive a whisper? |
-| Running out of time | Whisper before the guard returns | Does the style survive a time limit? |
-| The signal | Cough right after the guard looks at the moon | Does `[COUGH]` come exactly where it was written? |
-| The nobleman's joke | Laugh first, then speak normally | Is `[LAUGH]` a laugh, and does the voice recover? |
-| The fake ghost | Cry, speak, then sigh | Can one request hold `[CRY]` and `[SIGH]`? |
-
-**What each Sarvam model does here.** All in `chupke/brain.py`. None of these text models judge the voice.
-
-| Model | Its job |
+| Folder | What is inside |
 |---|---|
-| Sarvam's latest TTS model | Mithu's voice, the one being tested |
-| Saaras v4 | Writes down what Mithu really said, with word times |
-| Language detection, transliteration | You can type `Meera, baayen darwaze se jao`, or use any of 11 languages. We spot Urdu by its letters |
-| Mayura | Your words into the language of the scene |
-| Sarvam Translate | The same for Urdu, and each goal and rule into any of 23 languages |
-| Sarvam 105B | "Write it for me" turns an idea into a line that fits the scene. The settings offer eight other choices from Token Factory |
-| Sarvam Prism and Clef | Stop a line that has the right words but the wrong message, such as "do **not** take the left door" |
-| Bulbul v3 | Reads the goal aloud |
-| Bulbul v4 Flash | Meera's short answers |
-| EmbeddingGemma 2 | Finds tested lines by meaning on the insights page |
-| GLM 5.3 Flash, with Gemma 4 as a backup | Answers questions about the insights, from the report only |
+| `chupke/` | The game: story, scenes and judging |
+| `hear/` | The listening scenes |
+| `app/` | The website and the 3D game |
+| `lab/` | The 12 stress tests and the arena |
+| `probe/` | The wide test of difficult texts |
+| `book/` | The page reader |
+| `runner/`, `evaluator/` | Command-line tests and scoring |
+| `suites/`, `cases/` | The test texts |
 
-A line is stopped only when Prism and Clef both doubt it. On 37 lines we wrote and labelled ourselves, all with the right key words, they let
-through 18 of 18 good ones and stopped 19 of 19 bad ones (`python -m chupke.meaning`). Goals are machine translated and nobody has checked them yet, so the English rule stays visible under each one.
+## Learn more
 
-**Who is to blame?** Each sentence is compared three ways: what the scene needs, what you asked for with tags, and what
-the audio really sounds like. If you asked for the wrong thing, you are caught. If the voice did the wrong thing, it is
-"Mithu slipped, not you": the try is free, and the identical request is sent five more times to see if the problem repeats.
-If it does, the game changes one thing at a time (slower, a tag on every sentence, that part alone) to see what fixes it.
-A missing whisper is only blamed on the voice when two separate judges agree. If the evidence is mixed, nobody is blamed.
-
-**Questions with answers.** `chupke/studies.py` compares lines that differ in one way, for example the same whisper with and
-without a cry in front, on every voice. The findings page says what was found, how likely luck is, and what to do about it.
-Luck is worked out per voice with an exact test, and the bar rises with the number of questions. Three questions about the
-cry (tag order, a cry in the middle, asking again) were added after the first answers came in, and the fading whisper got two
-more takes per voice. One chart shows which voices can hold a whisper through five sentences.
-
-**Check it by ear.** The findings page plays one sentence at a time without saying where it came from. The clips behind the
-main findings come first, and the keys W, N, S and X answer. What people heard is then shown next to each finding.
-
-**Pack for Sarvam.** One zip with the findings, the clips (good and bad from the same voice where possible) and the exact
-request with its request ID.
-
-**A demo from a link.** `python -m chupke.demo record` makes the clips (about 5 credits), and `python -m chupke.demo build FOLDER`
-writes a plain website: the full 3D game with recorded Sarvam answers, slips included, and the findings. It needs no key and no server
-code. Try it with `python -m http.server -d FOLDER`.
-
-**Two scores.** *Your direction*: right style 40, message complete 30, few words 20, few tries 10. *The voice*: speech that
-sounded as asked 60, key facts and words heard by Saaras 40.
-
-**How it hears a whisper.** `chupke/listen.py` takes five measurements (vocal-cord activity, how clean the pulse is,
-low against high energy, chest energy, pitch), each relative to the same voice speaking normally. Volume is not used.
-The weights were learned from the public Sarvam clips of [TagCheck](https://github.com/Alafedoyinsola/tagcheck) (MIT licence), and every voice was judged by
-weights that never heard it: 268 of 293 clips matched the requested style. Limits to know:
-
-- Those labels are the tags that were requested, not human opinions. Do the blind listening check on the findings page.
-- The second whisper judge is CED's own "whispering" label. On 180 clips of four human actors ([Expresso](https://speechbot.github.io/expresso/),
-  used for testing only) it heard 30 of 30 whispers and took 0 of 150 other clips for one.
-- We had no recordings of people shouting. A shout into the microphone must sound like one and be 8 dB louder than your normal voice.
-- Only 6 shout clips were available, so shouts are the weakest part. When no shout was asked for, the game only decides
-  between a whisper and a full voice. It took a normal clip for a whisper once in 239.
-- A key fact that Saaras did not hear can be Saaras's mistake. Listen before reporting it.
-
-**How it hears a laugh, cry, sigh or cough.** `chupke/sounds.py` takes the word times from Saaras. Any other stretch of
-sound is not a word. Two open recognisers taught by human listeners, [YAMNet](https://huggingface.co/zeropointnine/yamnet-onnx)
-and [CED-small](https://huggingface.co/k2-fsa/sherpa-onnx-ced-small-audio-tagging-2024-04-19) (both Apache-2.0), say what it is. On voices
-they were not tuned on, they were sure about 118 of 153 sounds and right on 111 of those. Cries and sighs are often confused, so the
-ghost scene accepts either, while the findings keep the strict answer. The models (38 MB) are downloaded once, on first use.
-
-**Voices.** With a key in `.env`, the game uses Sarvam. "Practice voice" uses this Mac's own voices, costs nothing and
-works offline. It slips on purpose sometimes, and its results are never mixed with Sarvam's. `CHUPKE_MAX_CREDITS` stops the
-game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
-
-Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/act.py` (your performance to cards), `chupke/engine.py` (turns, retests,
-fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `chupke/pack.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
-
-## Live testing in the dashboard
-
-1. Record a line, or open a test case and choose **Test this case**.
-2. Saaras writes down what you said. Fix the text and add tags, then **Send to the model**.
-3. Compare the two voices. **Passed** is final. **Failed** opens a popup that replays both before your final answer.
-
-Results go to the "Live tests" run. Every send spends real credits. Comparison cases are in `cases/comparison.yaml`;
-cases added in the dashboard are stored in the local database. Recordings stay in `data/recordings/`, and are sent to
-Sarvam for transcription. The microphone needs `127.0.0.1`, `localhost` or https. Non-WAV formats need `ffmpeg`.
-There is no login: do not expose the server, because anyone who reaches it can spend your credits.
-
-## The 12 tests and the arena
-
-Open http://127.0.0.1:8001/lab. Each test has its own page: pick or write an input, set how hard to push, and run it.
-**Run all 12** uses the starter inputs. Runs wait in a queue, so one test cannot spoil another's timings.
-
-- Starter inputs are in `cases/lab_inputs.yaml`, and the novels are in `cases/literature.yaml` with their Wikisource sources.
-  Inputs saved on a page stay in the local database.
-- In tests that take several lines, `tamil | text` changes the language of one line.
-- The limits under **What counts as broken** are first guesses. Change them per run.
-- **Playback stalls** limits the speed at which this computer reads the stream. It does not touch your real network.
-- **Long scripts** compares pitch, volume and pace. Pitch stands in for voice drift: it is not speaker recognition.
-- **Emotion** needs a listener. Guess before you open the answers.
-- **Model drift** compares with the first finished run of the same model. Nothing runs it for you, so repeat it weekly.
-- `/arena` plays the New TTS model against other models without naming them, at matched volume and with tags removed.
-
-Code: `lab/tests.py` (what is sent and how it is judged), `lab/engine.py` (queue), `lab/net.py` (network and sound), `lab/arena.py`.
-
-## Reading the results
-
-- **P0:** a number or key entity was not heard, a 5xx, a rejected valid request, or no audio.
-- **P1:** WER over 25%, a tag or symbol read aloud, babbling, truncation, odd duration, a broken documented rule.
-- **P2:** long silence, clipping, stream gaps over 500 ms.
-- **Needs listening:** the words are right, but emotion or acronym style needs a person.
-- **Not scored:** rate limits, access errors or failed transcription. Never counted as model bugs.
-
-A transcriber can mishear, so listen before reporting. "Not a bug" removes a clip from the export.
-Thresholds are first guesses, at the top of `evaluator/evaluate.py`. Tune them on real clips.
-
-## Credits
-
-Each attempt, retries included, is logged before it is sent. A run must fit both `--max-credits` and
-`TOTAL_CREDIT_BUDGET`. The ledger is local, so teammates' spending is not visible.
-Set `TOTAL_CREDIT_BUDGET=unlimited` for no cap. Lab runs use only that total.
-
-## Limits of the new Sarvam model that shape the tests
-
-- No WebSocket. `--transport stream` means HTTP streaming.
-- 500 characters per request, tags included.
-- `temperature` and `enable_preprocessing` have no effect, and the docs advise writing numbers clearly.
-  Digit failures are therefore labelled "admitted weakness" and are best reported as rates.
+The [full details](docs/README.md) cover every test, all the results, how the judging works and its limits.

@@ -49,3 +49,4 @@ def rate(name):
     value = (os.getenv(name) or "").strip()
     return float(value) if value else None
 CHUPKE_CREDITS = float(os.getenv("CHUPKE_MAX_CREDITS") or 100)  # the game's own cap, inside TOTAL_CREDIT_BUDGET
+CHUPKE_VOICE_CREDITS = float(os.getenv("CHUPKE_VOICE_MAX_CREDITS") or 180)  # for the spoken story. Every line is made once, about 15 credits for a language

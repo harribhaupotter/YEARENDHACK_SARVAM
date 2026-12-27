@@ -68,7 +68,7 @@ const SPLIT = new Set(['plain', 'stone', 'carved', 'brass', 'silk', 'cloth']);
 const NO_RECEIVE = new Set(['shaft', 'sky', 'pool', 'contact', 'bright', 'shade', 'moon']);
 
 const TINT = new THREE.Color();
-class Kit {
+export class Kit {
   /** quiet: what is added now casts no shadow. cut: x positions where a long building is split, so that parts out of view are skipped. */
   constructor(cut = []) { this.parts = {}; this.quiet = false; this.cut = cut; }
   hush(f) { const was = this.quiet; this.quiet = true; f(); this.quiet = was; }
@@ -120,11 +120,11 @@ const extrude = (pts, depth, bevel = 0, holes = []) => {
   const s = new THREE.Shape(V2(pts)); s.holes = holes.map((h) => new THREE.Path(V2(h)));
   return new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, depth - bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: 1 });
 };
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 /** A box with chamfered front edges, so that mouldings catch the light. Centred like BoxGeometry. */
-const slab = (w, h, d, b = 0.018) => once(`slab ${w} ${h} ${d} ${b}`, () => extrude([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d - b, b).translate(0, 0, -d / 2 + b));
-const turned = (pts, seg = 14) => new THREE.LatheGeometry(V2(pts), seg, Math.PI);
-const ball = (r, a = 8, b = 6) => new THREE.SphereGeometry(r, a, b);
+export const slab = (w, h, d, b = 0.018) => once(`slab ${w} ${h} ${d} ${b}`, () => extrude([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d - b, b).translate(0, 0, -d / 2 + b));
+export const turned = (pts, seg = 14) => new THREE.LatheGeometry(V2(pts), seg, Math.PI);
+export const ball = (r, a = 8, b = 6) => new THREE.SphereGeometry(r, a, b);
 function fluted(pts, flutes, depth, seg = flutes * 4) {
   const g = turned(pts, seg), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = 1 - depth * (1 - Math.abs(Math.sin(Math.atan2(x, z) * flutes / 2))); p.setX(i, x * k); p.setZ(i, z * k); }
@@ -286,6 +286,8 @@ export class Haveli {
     for (const [x, z] of columns) this.porch(k, x, z);
     for (const [x, z, s] of planters) this.planter(k, x, z, s);
     if (decor === 'party') k.hush(() => this.mehfil(k, bays, x0, seats[0]));
+    if (decor === 'kitchen') this.kitchen(k);
+    if (decor === 'bedroom') this.bedroom(k);
     // The wall meets the floor in shadow.
     k.add('contact', this.patch(span + 6, 0.9), { at: [mid, 0.004, front + 0.1] });
     k.hush(() => this.courtyard(k, bays, x0, x1, mid, span));
@@ -630,6 +632,39 @@ export class Haveli {
     for (let i = 0; i < 90; i++) { const a = i * 2.399, d = 0.35 * Math.sqrt(i); k.add('silk', new THREE.CircleGeometry(0.028 + (i % 3) * 0.008, 6).scale(1, 0.7, 1).rotateX(-Math.PI / 2), { at: [sx + Math.cos(a) * d * 1.2, 0.072 - (d > 1.4 ? 0.042 : 0), 0.1 + Math.sin(a) * d * 0.36], ry: a, color: ['#e2491f', '#f2a01d', '#d81f52'][i % 3] }); }
     k.add('pool', this.patch(8, 3.2), { at: [sx, 0.03, 0.1] });
     [[-3.45, 0.95, 0.5, '#5a7a3a', '#e9dcc6'], [-2.62, 1.25, 0.15, '#6a2a6a', '#e58a1c'], [1.75, 1.3, -0.2, '#b0452a', '#2b6f8a'], [2.62, 1.2, -0.4, '#2c4f86', '#e0b04a'], [3.6, 0.85, -0.65, '#8a6a2a', '#b3205a']].forEach((v) => this.guest(k, ...v));
+  }
+
+  /** A clay stove with a fire, pots, sacks, and strings of onions and chillies. */
+  kitchen(k) {
+    const x = 1.9, z = -1.75, clay = '#a5694a', pot = [[0, 0], [0.12, 0], [0.24, 0.1], [0.26, 0.2], [0.2, 0.3], [0.16, 0.33], [0.21, 0.37], [0.19, 0.38], [0, 0.32]];
+    k.add('plain', slab(2.1, 0.5, 0.8, 0.05), { at: [x, 0.25, z], color: clay }); k.add('plain', slab(2.2, 0.07, 0.9, 0.03), { at: [x, 0.52, z], color: '#c08a62' });
+    for (const [d, s, c] of [[-0.55, 1.1, '#6a5a58'], [0.5, 0.95, '#c98f38']]) {
+      k.add('brass', turned(pot.map(([r, y]) => [r * s, y * s]), 24), { at: [x + d, 0.6, z], color: c });
+      k.add('bright', new THREE.CircleGeometry(0.19, 20, 0, Math.PI), { at: [x + d, 0.1, z + 0.412], color: '#ff7a24' }); k.add('bright', new THREE.ConeGeometry(0.06, 0.2, 7), { at: [x + d, 0.2, z + 0.42], color: '#ffd98a' });
+      this.glows.push({ at: [x + d, 0.22, z + 0.5], size: 0.6, color: '#ffc36a', power: 0.9 }, { at: [x + d, 0.3, z + 0.5], size: 2.4, color: '#ff7a2c', power: 0.5 });
+    }
+    k.add('pool', this.patch(4.6, 2.8), { at: [x, 0.007, z + 1.2] });
+    for (const [sx, sz, s, c] of [[-3.9, -1.7, 1, '#b99a6a'], [-3.35, -1.85, 0.85, '#a5875a'], [4.0, -1.7, 1.05, '#b99a6a']]) k.add('plain', turned([[0, 0], [0.3, 0.02], [0.36, 0.2], [0.33, 0.5], [0.16, 0.66], [0.2, 0.78], [0, 0.72]].map(([r, y]) => [r * s, y * s]), 14), { at: [sx, 0, sz], color: c });
+    for (const [bx, n, r, c] of [[-1.4, 9, 0.075, '#b5557a'], [-0.95, 14, 0.035, '#d3261c'], [3.45, 9, 0.075, '#c9803a'], [3.0, 14, 0.035, '#d3261c']]) {
+      k.add('brass', new THREE.CylinderGeometry(0.008, 0.008, 1.9, 4), { at: [bx, 3.2, -1.7], color: '#8a6a3a' });
+      for (let i = 0; i < n; i++) for (const e of [-1, 0, 1]) k.add('silk', r > 0.05 ? ball(r, 8, 6) : new THREE.ConeGeometry(r * 0.6, 0.17, 6).rotateX(Math.PI + e * 0.5), { at: [bx + e * r * 1.1, 2.95 - i * r * (r > 0.05 ? 1.5 : 1.9), -1.7 + (i % 2) * 0.05], color: c });
+    }
+    for (const [px, s] of [[-2.35, 0.9], [-1.85, 0.7]]) k.add('brass', turned(pot.map(([r, y]) => [r * 1.5 * s, y * 1.5 * s]), 24), { at: [px, 0, -1.9], color: s > 0.8 ? '#c98f38' : '#7a6a68' });
+  }
+
+  /** A child's bed with a canopy, and a wooden horse. */
+  bedroom(k) {
+    const x = 1.75, z = -1.5, wood = '#8a5231';
+    k.add('wood', slab(2.5, 0.16, 1.15, 0.03), { at: [x, 0.38, z], color: wood }); k.add('silk', slab(2.36, 0.2, 1.05, 0.06), { at: [x, 0.54, z], color: '#f0e2d0' }); k.add('silk', slab(1.5, 0.08, 1.12, 0.03), { at: [x + 0.42, 0.65, z + 0.01], color: '#b3205a' });
+    k.add('silk', new THREE.CapsuleGeometry(0.15, 0.6, 5, 14).rotateX(Math.PI / 2), { at: [x - 0.95, 0.74, z], color: '#ffd27a' });
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.add('wood', turned([[0.05, 0], [0.06, 0.3], [0.035, 0.36], [0.035, 1.9], [0.06, 1.98], [0, 2.1]], 10), { at: [x + a * 1.2, 0, z + b * 0.54], color: wood }); k.add('wood', turned([[0.05, 0], [0.06, 0.3], [0.035, 0.36], [0.035, 1.9], [0.06, 1.98], [0, 2.1]], 10), { at: [x + a * 1.2, 0, z + b * 0.54], ry: Math.PI, color: wood }); }
+    k.add('silk', slab(2.55, 0.05, 1.2, 0.02), { at: [x, 1.98, z], color: '#1f7f7c' });
+    for (let i = 0; i < 13; i++) k.add('silk', new THREE.CircleGeometry(0.1, 10, Math.PI, Math.PI), { at: [x - 1.2 + i * 0.2, 1.97, z + 0.61], color: i % 2 ? '#1f7f7c' : '#ffd27a' });
+    const h = [-2.7, 0, -1.5]; // the horse
+    k.add('wood', slab(0.8, 0.05, 0.3, 0.02), { at: [h[0], 0.06, h[2]], color: '#b3205a' }); k.add('silk', new THREE.CapsuleGeometry(0.13, 0.34, 5, 12).rotateZ(Math.PI / 2), { at: [h[0], 0.5, h[2]], color: '#e58a1c' });
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.add('silk', new THREE.CylinderGeometry(0.035, 0.03, 0.4, 7), { at: [h[0] + a * 0.2, 0.25, h[2] + b * 0.08], color: '#e58a1c' });
+    k.add('silk', new THREE.CapsuleGeometry(0.075, 0.28, 4, 10).rotateZ(-0.5), { at: [h[0] + 0.3, 0.74, h[2]], color: '#e58a1c' }); k.add('silk', new THREE.CapsuleGeometry(0.06, 0.14, 4, 10).rotateZ(1.2), { at: [h[0] + 0.45, 0.87, h[2]], color: '#e58a1c' });
+    k.add('contact', this.patch(3, 1.7), { at: [x, 0.0055, z + 0.05] }); k.add('contact', this.patch(1.1, 0.7), { at: [h[0], 0.0055, h[2]] });
   }
 
   /** A seated guest in shawl and turban, back to us. ry turns them towards the host. */

@@ -168,7 +168,7 @@ class Brain:
     async def means(self, con, level, line, code):
         """False only when both judges are there and both doubt it. Nobody is stopped because a service was down."""
         key = (level["id"], code if level["id"] == "code" else None, line)
-        if T.words(line) in [T.words(x.replace("{code}", " ".join(code or ""))) for x in level["starters"].values()]:
+        if T.words(line) in [T.words(x.replace("{code}", " ".join(code or ""))) for x in (*level.get("starters", {}).values(), *(levels.line(k, level["id"]) for k in levels.LINES))]:
             return True
         if key not in self.known:
             odds = await self.odds(con, level, line, code)
@@ -200,11 +200,15 @@ class Brain:
     async def speech(self, con, text, code, model, speaker, price):
         """A short clip that is not part of any test. Made once, then kept on disk."""
         path = config.DATA / "chupke" / "said" / f"{hashlib.sha256(f'{model}|{speaker}|{code}|{text}'.encode()).hexdigest()[:20]}.wav"
+        if path.exists():
+            return path  # do not wait for another clip that is being made
         async with self.lock:
             if not path.exists():
                 r = await self.post(con, "/text-to-speech", dict(text=text, target_language_code=code, model=model, speaker=speaker), "speech", len(text), len(text) * price / 1000)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(base64.b64decode(r["audios"][0]))
+                part = path.with_suffix(".part")
+                part.write_bytes(base64.b64decode(r["audios"][0]))
+                part.replace(path)
         return path
 
     async def aloud(self, con, level, code):

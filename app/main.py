@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config
-from app import chupke, export, lab, live
+from app import breaks, chupke, export, hear, lab, live, pages, read
 from chupke.engine import studio
 from db import store
 from lab import engine
@@ -30,6 +30,10 @@ app = FastAPI(title="TTS-Fuzz", lifespan=lifespan)
 app.include_router(live.router)
 app.include_router(lab.router)
 app.include_router(chupke.router)
+app.include_router(hear.router)
+app.include_router(breaks.router)
+app.include_router(read.router)
+app.include_router(pages.router)
 app.mount("/static", StaticFiles(directory=config.ROOT / "app" / "static"), name="static")
 
 
@@ -40,7 +44,7 @@ async def same_origin(request, call_next):
     if request.method != "GET" and origin and urlsplit(origin).netloc != request.headers.get("host"):
         return JSONResponse({"detail": "Cross-site request refused"}, 403)
     response = await call_next(request)
-    if request.url.path.startswith(("/static", "/chupke")):  # ask before reusing a page or script, so an update shows at once
+    if not request.url.path.startswith("/api"):  # ask before reusing a page or script, so an update shows at once
         response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
@@ -68,7 +72,7 @@ def percentiles(values):
     return dict(n=len(values), p50=p50, p95=p95, p99=p99)
 
 
-@app.get("/")
+@app.get("/voice-tests")
 def index():
     return FileResponse(config.ROOT / "app" / "static" / "index.html")
 

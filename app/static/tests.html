@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Testing room</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+main{max-width:960px}main h1{font-size:1.8rem;margin:18px 0 6px}
+.tools{list-style:none;margin:24px 0 0;padding:0}.tools li{border-top:1px solid var(--line)}
+.tools a{display:grid;grid-template-columns:200px 1fr 210px;gap:6px 28px;padding:20px 0;color:inherit;text-decoration:none;align-items:baseline}
+.tools b{font-size:1.15rem}.tools a:hover b{text-decoration:underline}.tools p{margin:0}.tools span{color:var(--mute);text-align:right}
+@media(max-width:720px){.tools a{grid-template-columns:1fr}.tools span{text-align:left}}
+</style>
+</head>
+<body><main>
+<h1>Testing room</h1>
+<p>The tests that came before the game. What they taught us shaped it, and everything still works. These tools send real requests and spend credits.</p>
+<ul class="tools">
+  <li><a href="/voice-tests"><b>Voice tests</b><p>Speak a line yourself, or pick a test case, and compare your voice with the model's. Good for checking one thing by hand.</p><span></span></a></li>
+  <li><a href="/lab"><b>Stress tests</b><p>Automatic tests that push one thing until it breaks: many requests, long chapters, numbers and tags.</p><span id="lab"></span></a></li>
+  <li><a href="/arena"><b>Arena</b><p>Hear the same line from two models without knowing which is which, and pick the better one.</p><span id="arena"></span></a></li>
+  <li><a href="/chupke/findings"><b>Whispers</b><p>What Chupke found about whispers, shouts, laughs, cries, sighs and coughs.</p><span id="whispers"></span></a></li>
+  <li><a href="/breaks"><b>What breaks</b><p>Hundreds of difficult texts in 11 languages, the worst ones repeated 30 times, and what people heard in the listening scenes.</p><span id="breaks"></span></a></li>
+  <li><a href="/read"><b>Read a page</b><p>Upload a page of a book. It is read aloud part by part, and the computer marks what may have gone wrong.</p><span></span></a></li>
+  <li><a href="/chupke/free"><b>Free play</b><p>The scenes of Chupke with your own words, your own voice through the microphone, and every setting. Hindi and English.</p><span></span></a></li>
+</ul>
+</main>
+<script type="module" src="/static/site.js"></script>
+<script type="module">
+const get = async (id, url, say) => { try { document.querySelector(id).textContent = say(await (await fetch(url)).json()); } catch { /* the link still works */ } };
+get('#lab', '/api/lab', (x) => { const r = Object.values(x.latest); return `${x.tests.length} tests, ${r.filter((t) => t.verdict === 'broke').length} broke last time`; });
+get('#arena', '/api/arena', (x) => { const n = x.board.rounds; return n ? `${n} rounds judged` : 'Nothing judged yet'; });
+get('#breaks', '/api/breaks', (x) => (x.clips ? `${x.clips} clips` : 'Nothing tested yet'));
+get('#whispers', '/api/chupke/report', (x) => { const n = x.totals.turns + x.totals.fixed; return n ? `${n} clips` : 'Nothing tested yet'; });
+</script>
+</body>
+</html>

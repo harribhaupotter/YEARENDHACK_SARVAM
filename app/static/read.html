@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read a page</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+main{max-width:860px}#text{min-height:220px;line-height:1.7}.row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:14px 0}.row button,.row input[type=file]{min-height:42px;padding:8px 16px}
+.item .want{color:var(--ink);font-size:1.05rem;line-height:1.7;max-width:none;white-space:pre-wrap;overflow-wrap:anywhere}.ok{font-weight:600}
+</style>
+</head>
+<body><main>
+<h1>Read a page</h1>
+<p>Upload one page of a book as a photo or PDF, or paste text in any of the 11 languages. Sarvam's new voice model reads it, and the computer marks what may have gone wrong. The page is sent to Sarvam and costs about 1 to 3 credits.</p>
+<div class="row"><label>Page <input type="file" id="file" accept="application/pdf,image/png,image/jpeg"></label><span class="note" id="scan" role="status"></span></div>
+<label for="text">Text</label>
+<textarea id="text" maxlength="6000"></textarea>
+<div class="row"><label><input type="checkbox" id="fix" checked> Write English words in the page's own script first. This prevents many mistakes.</label></div>
+<div class="row"><button class="primary" id="go">Read it aloud</button><button id="all" hidden>Play everything</button><span class="note" id="state" role="status"></span></div>
+<div id="parts"></div>
+</main>
+<script type="module" src="/static/site.js"></script>
+<script type="module" src="/static/read.js"></script>
+</body>
+</html>

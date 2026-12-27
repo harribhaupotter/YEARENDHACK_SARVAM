@@ -101,6 +101,7 @@ def build(folder):
     for name, page in (("index.html", "index.html"), ("findings.html", "findings.html")):
         html = (out / "static" / "chupke" / page).read_text()
         html = html.replace('"/static/', '"./static/').replace('href="/chupke/findings"', 'href="findings.html"').replace('href="/chupke"', 'href="./"')
+        html = html.replace('<a class="home" href="/">Home</a>', "").replace('<script type="module" src="./static/site.js"></script>', "")  # the demo has no other pages to go to
         (out / name).write_text(html.replace("<body>", '<body class="demo">\n<script src="./static/chupke/demo.js"></script>', 1))
         (out / "static" / "chupke" / page).unlink()
 
