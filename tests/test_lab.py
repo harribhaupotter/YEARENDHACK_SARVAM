@@ -160,6 +160,13 @@ def test_settings_refusal(api):
     assert go(api, "settings", params=dict(grid="pace=1.5 !", takes=1))["verdict"] == "broke"
 
 
+def test_settings_can_be_read_before_the_default_clip_is_done():
+    test = tests.BY_ID["settings"]
+    clip = dict(group="pace=1.5", broken=[], speech_s=1.0, status=200, clipped=0, wer=0)
+    params, limits = tests.settings(test, {}, "params"), tests.settings(test, {}, "limits")
+    assert tests.summarise("settings", limits, params, [clip])["headline"]
+
+
 def test_splitting_keeps_every_word():
     text = "एक दो, तीन चार। " * 30 + "शब्द " * 200
     parts = tests.split_long(text, 100)

@@ -16,10 +16,11 @@ function panel(...kids) { const p = $('#panel'); p.replaceChildren(...kids.filte
 const button = (text, onclick, cls = '') => el('button', { type: 'button', textContent: text, onclick, className: cls });
 const row = (...kids) => el('div', { className: 'row' }, ...kids);
 const text = (cls, t) => el('p', { className: cls, textContent: t });
+const file = window.chupkeClip || ((path) => path); // the recorded website keeps its clips somewhere else (recorded.js)
 const scene = () => L.scenes[at], mark = (good) => { if (!first.has(at)) first.set(at, good); };
 
 function speak(k) {
-  lang = S.languages[k] ? k : 'hindi'; L = S.languages[lang];
+  lang = S.languages[k] ? k : Object.keys(S.languages)[0]; L = S.languages[lang];
   document.documentElement.lang = L.code; $('#tongue').textContent = L.name;
 }
 
@@ -41,12 +42,12 @@ function start() {
     const b = button(x.name, () => { speak(k); localStorage.setItem('chupke-tongue', k); start(); $('#langs [aria-pressed=true]').focus(); }); b.lang = x.code; b.setAttribute('aria-pressed', k === lang); return b;
   }));
   const play = async () => { won.clear(); first.clear(); night.length = 0; mithu = (await api(`/voice/${lang}`).catch(() => ({}))).voice; open(0); };
-  panel(text('line', L.intro), langs, row(button(L.ui.play, play, 'go'), voiceSwitch()), !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear the voices.'));
+  panel(text('line', L.intro), langs, row(button(L.ui.play, play, 'go'), voiceSwitch()), !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear the voices.'), S.recorded && text('note', 'Every voice here was recorded from Sarvam’s models, mistakes included. If Mithu slips, that really happened. Turn your sound on.'));
   if (listening) $('#panel .go').replaceWith(button(W().only, () => ear(null, null), 'go'));
 }
 
 function open(i) {
-  stop(); at = i; tries = 1; code = String(1000 + Math.floor(Math.random() * 9000)); steps(); stage(); ahead();
+  stop(); at = i; tries = 1; code = S.code || String(1000 + Math.floor(Math.random() * 9000)); steps(); stage(); ahead();
   const s = scene(), talk = () => converse('talk', null, challenge);
   if (s.act == null) talk(); else panel(text('place', `${s.act + 1} / ${L.acts.length}`), text('act', L.acts[s.act]), row(button(L.ui.next, talk, 'go')));
 }
@@ -238,7 +239,7 @@ function ready(r, mine, again) {
 
 /** Plays the clip and moves everything from the audio's own clock. head: shown instead of the words. tick(t): true ends it. */
 async function play(r, mine, { replay = false, head, tick } = {}) {
-  const audio = sound = new Audio(`/api/chupke/turn/${r.id}/audio`), line = replay || head ? null : words(r.parts), spans = line?.querySelectorAll('span');
+  const audio = sound = new Audio(file(`/api/chupke/turn/${r.id}/audio`)), line = replay || head ? null : words(r.parts), spans = line?.querySelectorAll('span');
   if (!replay) { panel(head || line); stage(); }
   await new Promise((ok, no) => { audio.oncanplaythrough = ok; audio.onerror = () => no(new Error('The clip could not be played.')); audio.load(); });
   if (mine !== run) return;
@@ -346,7 +347,7 @@ async function report() {
   const list = el('ol', { className: 'lines' }, ...night.map(line)); list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-label', L.ui.hear));
   panel(text('verdict', w.title), el('div', { className: 'numbers' }, number(w.right, `${tried.filter(Boolean).length} / ${tried.length}`), number(w.voice, of(d.voice))),
     el('div', { className: 'uses' }, group(w.fits, 'won', d.uses.filter((u) => u.fits)), group(w.avoid, 'caught', d.uses.filter((u) => !u.fits))),
-    el('h2', { textContent: w.choices }), list, row(button(L.ui.restart, start, 'go'), el('a', { className: 'btn', href: '/chupke/findings', textContent: w.more }), H && el('a', { className: 'btn', href: '/chupke/listen', textContent: W().only })));
+    el('h2', { textContent: w.choices }), list, row(button(L.ui.restart, start, 'go'), el('a', { className: 'btn', href: S.recorded ? 'findings.html' : '/chupke/findings', textContent: w.more }), H && el('a', { className: 'btn', href: '/chupke/listen', textContent: W().only })));
   $('#panel').scrollTop = 0;
 }
 
@@ -366,8 +367,8 @@ function tags() {
 }
 
 try {
-  S = await api('/play'); H = await api('/words', null, '/api/hear').catch(() => null); speak(lang); $('#tongue').onclick = start; start();
-  try { const { World } = await import('/static/chupke/world.js'); world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); if (place) world.setLevel(place); else stage(); } catch (e) { console.error(e); } // it can be played without 3D
+  S = await api('/play'); if (S.recorded && !localStorage.getItem('chupke-tongue')) lang = navigator.language.startsWith('hi') ? 'hindi' : 'english'; H = await api('/words', null, '/api/hear').catch(() => null); speak(lang); $('#tongue').onclick = start; start();
+  try { const { World } = await import('../chupke/world.js'); world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); if (place) world.setLevel(place); else stage(); } catch (e) { console.error(e); } // it can be played without 3D
   window.chupke = { get world() { return world; } };
   tags();
 } catch (e) { $('#panel').textContent = `The game could not start: ${e.message}`; }

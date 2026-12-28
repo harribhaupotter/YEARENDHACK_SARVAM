@@ -56,6 +56,11 @@ class Failed(Exception):
     """Something the player should read."""
 
 
+def said_path(text, code, model, speaker):
+    """Where a line that is not part of any test is kept."""
+    return config.DATA / "chupke" / "said" / f"{hashlib.sha256(f'{model}|{speaker}|{code}|{text}'.encode()).hexdigest()[:20]}.wav"
+
+
 class Brain:
     def __init__(self, budget):
         self.budget, self.http, self.known, self.lock = budget, None, {}, asyncio.Lock()
@@ -199,7 +204,7 @@ class Brain:
 
     async def speech(self, con, text, code, model, speaker, price):
         """A short clip that is not part of any test. Made once, then kept on disk."""
-        path = config.DATA / "chupke" / "said" / f"{hashlib.sha256(f'{model}|{speaker}|{code}|{text}'.encode()).hexdigest()[:20]}.wav"
+        path = said_path(text, code, model, speaker)
         if path.exists():
             return path  # do not wait for another clip that is being made
         async with self.lock:

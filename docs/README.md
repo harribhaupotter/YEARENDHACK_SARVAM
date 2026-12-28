@@ -170,7 +170,17 @@ main findings come first, and the keys W, N, S and X answer. What people heard i
 **Pack for Sarvam.** One zip with the findings, the clips (good and bad from the same voice where possible) and the exact
 request with its request ID.
 
-**A demo from a link.** `python -m chupke.demo record` makes the clips (about 5 credits), and `python -m chupke.demo build FOLDER`
+**The story from a link.** `python -m chupke.share record CREDITS LANGUAGE...` records everything a player of the 16 scenes can hear, and
+`python -m chupke.share build FOLDER` writes a plain website with a first page, the game and the findings. A language is only included
+when no clip is missing. Things to know:
+
+- The first take is what a player hears first, good or bad. Only slips get more takes (up to two), for "send him again".
+- One voice plays Mithu in each language: the first in the list, not the best.
+- The code is always 4715, and the last scene offers four recorded directions instead of any mix.
+- The listening scenes, the microphone and free play are not in it. What players answer stays in their browser and is not collected.
+- Its clips are never counted in the findings.
+
+**Free play from a link.** `python -m chupke.demo record` makes the clips (about 5 credits), and `python -m chupke.demo build FOLDER`
 writes a plain website: the full 3D game with recorded Sarvam answers, slips included, and the findings. It needs no key and no server
 code. Try it with `python -m http.server -d FOLDER`.
 
@@ -201,7 +211,7 @@ works offline. It slips on purpose sometimes, and its results are never mixed wi
 game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
 
 Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/act.py` (your performance to cards), `chupke/engine.py` (turns, retests,
-fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `chupke/pack.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
+fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `chupke/pack.py`, `chupke/share.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
 
 ## Pages
 
