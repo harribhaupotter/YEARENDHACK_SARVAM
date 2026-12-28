@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repair a story</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+main{max-width:900px}#text{min-height:240px;line-height:1.7}.row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:14px 0}.row button{min-height:42px;padding:8px 18px}
+#mock{color:var(--ink);max-width:none}.item .want{color:var(--ink);font-size:1.02rem;line-height:1.7;max-width:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.item ol{margin:8px 0;padding-left:22px}.item li{margin:3px 0;overflow-wrap:anywhere}.state{font-weight:600}.state.fixed::before{content:"✓ ";color:var(--good)}.state.open::before{content:"! ";color:var(--crit)}
+.row label{max-width:100%}.row select{max-width:100%}.voices>div{min-width:0}
+.fine{padding:8px 0;color:var(--mute);border-top:1px solid var(--line);margin:0;max-width:none}.voices{margin:16px 0}
+</style>
+</head>
+<body><main>
+<h1>Repair a story</h1>
+<p>Long readings go wrong in small places: a skipped sentence, a voice that changes, a whisper that fades. This reads your script part by part, finds those places, and reads only them again.</p>
+<p id="mock"><b>Mock mode.</b> An offline robot voice makes mistakes on purpose, so no credits are spent. These results do not describe Sarvam's model.</p>
+<div class="row"><label>Story <select id="story"></select></label><label>Language <select id="lang"></select></label></div>
+<label for="text">Script</label>
+<textarea id="text" maxlength="6000"></textarea>
+<p class="note" id="credit"></p>
+<div class="row"><label><input type="checkbox" id="plant" checked> Plant mistakes</label><button class="primary" id="go">Read and repair</button><span class="note" id="state" role="status"></span></div>
+<section id="result" hidden>
+<div class="stats" id="stats"></div>
+<div class="voices"><div><h4>Before</h4><audio id="before" controls preload="none"></audio></div><div><h4>After</h4><audio id="after" controls preload="none"></audio></div></div>
+<h2>Part by part</h2>
+<div id="parts"></div>
+</section>
+</main>
+<script type="module" src="/static/site.js"></script>
+<script type="module" src="/static/narrate.js"></script>
+</body>
+</html>

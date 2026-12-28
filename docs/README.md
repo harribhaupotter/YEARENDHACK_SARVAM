@@ -113,6 +113,15 @@ another way, ten times each. On 27 December 2026 a Hindi sentence that starts wi
 picks the voice, transliteration writes English words in the page's own script, Bulbul reads, Saaras listens, and Sarvam-105B helps
 to mark what may be wrong. The page is sent to Sarvam. The limit is `CAP` in `book/page.py`, 60 credits in total.
 
+**Repair a story** (`narrate/`, `app/narrate.py`). `/narrate` reads a long script in requests of at most 500 characters, checks each part, and
+reads only the bad parts again. It looks for skipped words, an early stop, repeats, formatting read aloud, wrong words, long silences, a voice that
+changes, and a whisper that fades. It tries the same text again, then one sentence per request, and keeps the best take. For a wrong name it asks
+you how the name sounds. **It only has a mock voice so far** (`espeak-ng`, which must be installed), and that voice makes mistakes on purpose.
+A wrong word that shares two thirds of its letters with the right one is not noticed, because transcribers vary spellings that much too.
+The mock knows its own words, so catching every planted mistake shows that the parts work together, not how good the check is on the real model.
+The limits for pitch, volume and silence come from 101 recorded parts of the real model, in `narrate/check.py`. `python -m narrate` runs all 11 languages offline.
+Emotions other than a whisper, and sounds such as a laugh, are not checked.
+
 **The words** are in `chupke/lines.yaml`, for the first eight scenes and in `chupke/tale/` for the others. The choices are in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
 Hindi voices, because the new model has none of their own.
@@ -214,6 +223,7 @@ fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `
 | `/chupke/listen` | Only the listening scenes |
 | `/breaks` | What breaks: the wide test, 30 takes of the worst texts, and what people heard |
 | `/read` | Read a page: a photo or PDF becomes a checked recording |
+| `/narrate` | Repair a story, with a mock voice |
 | `/tests` | Testing room: links to every tool |
 | `/voice-tests`, `/lab`, `/arena` | Live voice tests, stress tests, blind arena |
 

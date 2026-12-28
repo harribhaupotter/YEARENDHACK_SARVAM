@@ -67,6 +67,7 @@ You need [uv](https://docs.astral.sh/uv/) and a [Sarvam AI](https://www.sarvam.a
 | `/chupke/listen` | Listening scenes, where you judge the voice by ear |
 | `/breaks` | Difficult texts that may break the voice |
 | `/read` | Read a page aloud |
+| `/narrate` | Repair a story: finds and rereads only the parts of a long script that went wrong (mock voice for now) |
 | `/tests` | Links to every testing tool |
 
 ## How it works
@@ -104,6 +105,7 @@ source .venv/bin/activate                  # or .venv-game, if ./run.sh created 
 python -m runner run --dry-run             # show the plan and the cost
 python -m runner run --takes 3             # free run with the fake voice
 python -m runner run --live --max-credits 5 --prompt fin-otp-enhi   # real run, at most 5 credits
+python -m narrate                          # plant mistakes in 11 languages and count the repairs, offline
 python -m pytest -q                        # check the code
 ```
 
@@ -117,6 +119,7 @@ python -m pytest -q                        # check the code
 | `lab/` | The 12 stress tests and the arena |
 | `probe/` | The wide test of difficult texts |
 | `book/` | The page reader |
+| `narrate/` | Check and repair for long scripts |
 | `runner/`, `evaluator/` | Command-line tests and scoring |
 | `suites/`, `cases/` | The test texts |
 
