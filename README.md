@@ -6,20 +6,68 @@
 
 Both links work in your browser, on a computer or a phone. No sign-up, no API key.
 
-![A guard sleeps in a lamp-lit haveli while the thief, with a parrot on his shoulder, and Meera wait on either side](docs/images/home.jpg)
+![A guard sleeps between two doors in a lamp-lit haveli. Meera crouches at one door, and the thief, with a parrot on his shoulder, at the other](docs/images/home.jpg)
 
 ## What is it?
 
-An AI voice can say every word correctly and still get it wrong: a whisper that comes out loud, a missing laugh, a wrong digit in a
-code. Chupke (Hindi for "quietly") turns finding those mistakes into a game.
+An AI voice can say every word correctly and still get it wrong: a whisper that comes out loud, a laugh that never comes, a wrong digit
+in a code. A transcript misses most of these mistakes. **Chupke** (Hindi for "quietly") turns finding them into a game.
 
 You are a thief in a haveli at night, stealing back your village's land papers. If you speak, the guards wake up, so Mithu the parrot
-speaks for you, with a Sarvam AI voice. Ask for a whisper and get a shout, and you are caught. The game then tells you it was the
-voice's mistake, not yours.
+speaks for you, with a Sarvam AI voice. If a whisper comes out loud, the guards hear it. The game then tells you whether the
+mistake was yours or the voice's.
 
 - **16 scenes in 11 languages:** Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu
-- **Wrong choices have their own endings,** so try them
+- **Every choice leads somewhere,** the wrong ones too
 - **A dashboard** with charts and clips from 3,435 test recordings
+
+## Try it in two minutes
+
+1. Open the [game](https://chupke-tts-fuzz.vercel.app), turn your sound on and press **Play the story**.
+2. Pick a language and read what the scene needs.
+3. Choose what Mithu says, or how he says it. Then listen, and watch the guards.
+4. Short of time? Once the story starts, the numbers at the top jump to any scene. **4** (two doors), **6** (the tea-drinking guard) and **14** (the ghost) are good ones.
+5. Open the [dashboard](https://chupke-tts-fuzz.vercel.app/dashboard.html) to see where the voice breaks.
+
+| Choose how Mithu says it | See what the tests found |
+|---|---|
+| ![Scene 4: whisper, full voice or shout?](docs/images/choice.jpg) | ![The dashboard: 3,435 clips, 11 languages, 478 difficult texts, 12 stress tests](docs/images/dashboard.jpg) |
+
+## How it works
+
+1. **You choose** what Mithu says, or how he says it.
+2. **Sarvam's voice speaks** the line.
+3. **The game listens:** were the words right, and was it really a whisper?
+4. **The guards react** to what they heard.
+
+On the live site, steps 2 and 3 were done in advance: you hear saved Sarvam recordings, slips included. On your computer with a key,
+they happen as you play.
+
+## What we found
+
+**A cry or a laugh just before a whisper stops the whisper.** The words are still right, so a transcript does not show the problem.
+
+| What we sent | Really whispered |
+|---|---|
+| `<whisper>Leave this place. This house is mine.` | 27 of 27 |
+| `[LAUGH] <whisper>Leave this place. This house is mine.` | 4 of 27 |
+| `[CRY] <whisper>Leave this place. This house is mine.` | 0 of 29 |
+
+The fix for now: send the sound and the whisper as two requests.
+
+**Long whispers fade.** Shouts and codes are almost perfect.
+
+| What we asked for | Came out right |
+|---|---|
+| A shout | 55 of 55 |
+| A four-digit code | 55 of 55 |
+| A laugh | 52 of 52 |
+| One whispered sentence | 185 of 205 |
+| Four whispered sentences | 31 of 49 |
+
+**How we checked.** We tested with native speakers for the languages where we could get hold of them. For most languages, software
+compared what we asked for with what a transcriber heard, and sound analysis checked for whispers, shouts and laughs. Clips that were
+too close to call are left out.
 
 ## Run it on your computer
 
@@ -82,41 +130,7 @@ python -m runner run --live --max-credits 5 --prompt fin-otp-enhi   # a real run
 python -m pytest -q                        # check that the code works
 ```
 
-## What we found
-
-**A cry or a laugh just before a whisper stops the whisper.** The words are still right, so a transcript does not show the problem.
-
-| What we sent | Really whispered |
-|---|---|
-| `<whisper>Leave this place. This house is mine.` | 27 of 27 |
-| `[LAUGH] <whisper>Leave this place. This house is mine.` | 4 of 27 |
-| `[CRY] <whisper>Leave this place. This house is mine.` | 0 of 29 |
-
-The fix for now: send the sound and the whisper as two requests.
-
-**Long whispers fade.** Shouts and codes are almost perfect.
-
-| What we asked for | Came out right |
-|---|---|
-| A shout | 55 of 55 |
-| A four-digit code | 55 of 55 |
-| A laugh | 52 of 52 |
-| One whispered sentence | 185 of 205 |
-| Four whispered sentences | 31 of 49 |
-
-**How we checked.** We tested with native speakers for the languages where we could get hold of them. For most languages, software
-compared what we asked for with what a transcriber heard, and sound analysis checked for whispers, shouts and laughs. Clips that were
-too close to call are left out.
-
-## How it works
-
-1. **You choose** what Mithu says, or how he says it.
-2. **Sarvam's voice speaks** the line.
-3. **The game listens:** were the words right, and was it really a whisper?
-4. **The guards react** to what they heard.
-
-On the live site, steps 2 and 3 were done in advance: you hear saved Sarvam recordings, slips included. On your computer with a key,
-they happen as you play.
+## More
 
 <details>
 <summary><b>Make your own recorded website</b></summary>
@@ -144,6 +158,8 @@ All 11 languages took roughly 400 credits. The folder works on any static host a
 | `book/`, `narrate/` | The page reader, and repair for long scripts |
 | `runner/`, `evaluator/` | Command-line tests and scoring |
 | `suites/`, `cases/` | The test texts |
+| `tests/` | Checks that the code works |
+| `trailer/` | The code that films the trailer |
 
 </details>
 

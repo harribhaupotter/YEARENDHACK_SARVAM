@@ -11,3 +11,6 @@ __pycache__/
 *.db*
 .env.*
 !.env.example
+node_modules/
+trailer/out/
+trailer/public/

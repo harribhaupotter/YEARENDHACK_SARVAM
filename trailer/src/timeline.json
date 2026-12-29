@@ -1,0 +1,16 @@
+{
+  "fps": 30, "beat": 15, "length": 1650,
+  "voices": [
+    {"clip": "sleeping-hindi", "at": 18, "gain": -21},
+    {"clip": "distraction-hindi", "at": 360, "gain": -15},
+    {"clip": "party-punjabi", "at": 480, "to": 3.0, "gain": -16},
+    {"clip": "ghost-marathi", "at": 570, "gain": -16},
+    {"clip": "code-punjabi", "at": 750, "to": 2.95, "gain": -18},
+    {"clip": "distraction-kannada", "at": 840, "to": 2.25, "gain": -15},
+    {"clip": "party-punjabi", "at": 1560, "to": 0.82, "gain": -15}
+  ],
+  "roll": {"at": 1080, "each": 15, "gain": -18, "langs": [
+    ["hindi", "हिन्दी", "मीरा", "gallery"], ["tamil", "தமிழ்", "மீரா", "moon"], ["bengali", "বাংলা", "মীরা", "laugh"], ["telugu", "తెలుగు", "మీరా", "village"],
+    ["marathi", "मराठी", "मीरा", "guard"], ["gujarati", "ગુજરાતી", "મીરા", "lock"], ["kannada", "ಕನ್ನಡ", "ಮೀರಾ", "ghost"], ["malayalam", "മലയാളം", "മീരാ", "run"],
+    ["punjabi", "ਪੰਜਾਬੀ", "ਮੀਰਾ", "shout"], ["odia", "ଓଡ଼ିଆ", "ମୀରା", "mithu"], ["english", "English", "Meera", "dawn"]]}
+}
