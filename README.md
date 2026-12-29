@@ -2,9 +2,9 @@
 
 **A stealth game that tests AI voices.** A parrot speaks for you, and the guards react to how he *really* sounded.
 
-### ▶ [Play the game](https://chupke-tts-fuzz.vercel.app) · 📊 [See how the voice was tested](https://chupke-tts-fuzz.vercel.app/dashboard.html)
+### ▶ [Play the game](https://chupke-tts-fuzz.vercel.app) · 🎬 [Watch the demo video](https://x.com/harribhaupotter/status/2137951911542481024) · 📊 [See how the voice was tested](https://chupke-tts-fuzz.vercel.app/dashboard.html)
 
-Both links work in your browser, on a computer or a phone. No sign-up, no API key.
+The game and the dashboard work in your browser, on a computer or a phone. No sign-up, no API key.
 
 ![A guard sleeps between two doors in a lamp-lit haveli. Meera crouches at one door, and the thief, with a parrot on his shoulder, at the other](docs/images/home.jpg)
 
