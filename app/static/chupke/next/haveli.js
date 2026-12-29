@@ -244,10 +244,10 @@ const OPENINGS = { jaali: [1.05, 1.75, 3.1], open: [1.12, 1.75, 3.1], niche: [0.
 
 export class Haveli {
   /** bays: list of types from left to right; bay 0 sits at x0. */
-  constructor(mats, bays, x0, { rugs = [], seats = [], lanterns = [], urns = [], columns = [], planters = [], hoops = [], moon = null, decor = null, curtain = '#ffffff' } = {}) {
+  constructor(mats, bays, x0, { rugs = [], seats = [], lanterns = [], urns = [], columns = [], planters = [], hoops = [], moon = null, decor = null, curtain = '#ffffff', main = 0 } = {}) {
     this.moonAt = moon; this.decor = decor; this.dye = curtain;
     this.root = new THREE.Group(); this.mats = mats;
-    this.glows = []; this.lamps = []; this.leaves = []; this.own = [];
+    this.glows = []; this.lamps = []; this.leaves = []; this.own = []; this.doors = []; this.main = main; this.turned = {};
     const x1 = x0 + (bays.length - 1) * BAY, mid = (x0 + x1) / 2, span = bays.length * BAY, front = WALL_Z;
     const k = new Kit(bays.length > 10 ? [mid - 7, mid + 7] : []);
 
@@ -255,7 +255,7 @@ export class Haveli {
     // Every other screen stays open above the transom, so that the courtyard and the moon show in every level.
     const near = bays.reduce((b, t, i) => (t === 'jaali' && (b < 0 || Math.abs(x0 + i * BAY) < Math.abs(x0 + b * BAY)) ? i : b), -1);
     this.airy = bays.map((t, i) => t === 'jaali' && (i - near) % 2 === 0);
-    bays.forEach((type, i) => this.bay(k, type, x0 + i * BAY, front, this.airy[i]));
+    bays.forEach((type, i) => this.bay(k, type, x0 + i * BAY, front, this.airy[i])); this.door = this.doors[main];
     k.hush(() => { for (let i = 0; i <= bays.length; i++) this.pillar(k, x0 + (i - 0.5) * BAY, front); }); // these stand in the shade of the wall
 
     k.quiet = true;
@@ -429,7 +429,7 @@ export class Haveli {
     k.add('stone', box(2 * w + 0.9, 0.2, 2.1), { at: [x, a + 0.35, z - 1.56], color: DEEP });
     for (const sx of [-1, 1]) this.urn(k, x + sx * (w + 0.52), z + 0.42, 0.85);
     if (this.decor !== 'ghost') k.hush(() => this.garland(k, x, z + 0.12, w, a));
-    this.door = { x, z, w, a };
+    this.doors.push({ x, z, w, a });
   }
 
   /** Marigolds over the door. */
@@ -474,7 +474,7 @@ export class Haveli {
     const leaf = new THREE.Group();
     leaf.position.set(x + sx * W, 0, z - 0.4);
     k.build(leaf, this.mats);
-    this.root.add(leaf); this.leaves.push({ leaf, sx });
+    this.root.add(leaf); this.leaves.push({ leaf, sx, i: this.doors.length });
   }
 
   // ---- columns and furniture -------------------------------------------------------------------------
@@ -799,7 +799,8 @@ export class Haveli {
   }
 
   /** Opens the door: 0 shut, 1 open. */
-  open(u) { for (const { leaf, sx } of this.leaves) leaf.rotation.y = -sx * 1.35 * u; }
+  /** i: which door, where there are two. */
+  open(u, i = this.main) { this.turned[i] = u; for (const { leaf, sx, i: n } of this.leaves) if (n === i) leaf.rotation.y = -sx * 1.35 * u; }
 
   dispose() {
     this.root.traverse((o) => o.isMesh && o.geometry.dispose());

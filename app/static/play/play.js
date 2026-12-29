@@ -5,8 +5,11 @@ let S, L, H, lang = localStorage.getItem('chupke-tongue') || 'hindi', at = -1, w
 const won = new Set(), tried = new Map(), night = [], first = new Map(); // night: every line sent in this game. first: was the first try in a scene right?
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), mixed = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 
+// Nothing on the way to the player may wait for ever: a request, a clip and the 3D picture all have a limit, and the story goes on without them.
+const within = (ms) => (AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+
 async function api(path, body, root = '/api/chupke') {
-  const r = await fetch(root + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const r = await fetch(root + path, body ? { ...within(120000), method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong on the server. Look at its terminal window.');
   return data;
@@ -68,9 +71,26 @@ function start() {
     !S.live && el('p', { className: 'note' }, 'The live voices need SARVAM_API_KEY and TTS_MODEL in .env, and a restart. Without a key, ', el('a', { href: 'https://chupke-tts-fuzz.vercel.app/play.html', textContent: 'play the recorded story' }), '.'));
 }
 
-function open(i) {
-  stop(); at = i; tries = 1; code = S.code || String(1000 + Math.floor(Math.random() * 9000)); steps(); stage(); ahead();
-  const s = scene(), talk = () => converse('talk', null, challenge);
+/** The 3D picture. If something in it goes wrong, the words and the voices carry on. */
+const safely = (w) => new Proxy(w, { get(o, k) {
+  const v = o[k]; if (typeof v !== 'function') return v;
+  return (...a) => { try { const r = v.apply(o, a); return k === 'finish' ? Promise.race([r, wait(9000)]) : r; } catch (e) { console.error(e); return undefined; } };
+}, set(o, k, v) { o[k] = v; return true; } });
+
+/** Between two places the picture goes dark for a moment, and says where the story goes on. A press goes on at once. */
+async function between(words, ms) {
+  $('#veil')?.remove(); const mine = run, v = el('div', { id: 'veil' }, el('p', { textContent: words })); document.body.append(v); $('#panel').replaceChildren(); v.getBoundingClientRect(); v.className = 'on';
+  const pressed = new Promise((ok) => { v.onclick = ok; });
+  await wait(420); if (mine === run) stage();
+  await Promise.race([wait(ms), pressed]);
+  v.className = ''; setTimeout(() => v.remove(), 600); return mine === run;
+}
+const SAME_PLACE = new Set(['time', 'truth']); // these go on exactly where the scene before them stopped
+
+async function open(i) {
+  const before = at; stop(); at = i; tries = 1; code = S.code || String(1000 + Math.floor(Math.random() * 9000)); steps(); ahead();
+  const s = scene(); if (SAME_PLACE.has(s.id) && before === i - 1) stage(); else if (!(await between(s.id === 'gate' && before === 0 ? L.ui.later : s.place, s.id === 'gate' && before === 0 ? 2600 : 1300))) return;
+  const talk = () => converse('talk', null, challenge);
   if (s.act == null) talk(); else panel(text('place', `${s.act + 1} / ${L.acts.length}`), text('act', L.acts[s.act]), row(button(L.ui.next, talk, 'go')));
 }
 
@@ -80,7 +100,7 @@ let voices = localStorage.getItem('chupke-voices') !== 'off', broken = 0, queue 
 const clips = new Map();
 const lineUrl = (id, part, n) => `/api/chupke/say/${lang}/${id}/${part}/${n}?mithu=${mithu || ''}`;
 function clip(url) {
-  if (!clips.has(url)) clips.set(url, broken > 2 || !S.live ? Promise.resolve(null) : fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => { broken = 0; return URL.createObjectURL(b); }).catch(() => { if (!S.recorded) broken++; return null; })); // on the recorded website a gap says nothing about the next line
+  if (!clips.has(url)) clips.set(url, broken > 2 || !S.live ? Promise.resolve(null) : fetch(url, within(S.recorded ? 8000 : 40000)).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => { broken = 0; return URL.createObjectURL(b); }).catch(() => { if (!S.recorded) broken++; return null; })); // on the recorded website a gap says nothing about the next line
   return clips.get(url);
 }
 /** Gets the next lines ready, one at a time. */
@@ -102,11 +122,12 @@ function converse(part, only, then) {
     sound?.pause(); sound = null;
     if (++i >= lines.length) { world?.talk?.(null); then(); return; }
     const x = lines[i], me = i, here = () => mine === run && me === i;
-    world?.talk?.(x.who, x.feel);
+    world?.talk?.(x.who, x.feel, part, x.n);
     panel(x.who === 'n' ? text('place', s.place) : text(`who ${x.who}`, person(x.who)), text(x.who === 'n' ? 'tale' : 'tale spoken', x.text), row(button(L.ui.next, next, 'go'), voiceSwitch()));
     const url = voices && await clip(lineUrl(s.id, part, x.n));
     if (!url || !here() || !voices) return;
-    const a = sound = new Audio(url); a.onended = () => setTimeout(() => { if (here() && voices) next(); }, 450);
+    const a = sound = new Audio(url), on = () => setTimeout(() => { if (here() && voices) next(); }, Math.max(450, Math.min(7, world?.busy?.() || 0) * 1000)); // let them finish what they are doing
+    a.onended = on; stalled(a, () => here() && voices && on());
     a.play().catch(() => {}); // no sound allowed: the text stays, and the button goes on
   }
   next();
@@ -156,15 +177,24 @@ async function misspoken(t, k) {
   if (mine !== run) return; world?.talk?.(null);
   converse('wrong', k, () => outcome([el('span', { className: 'words', textContent: t })], s.wrong[k]));
 }
+/** Calls then() once if a clip stops moving before its end, which would leave the words standing for ever. A pause that we asked for is not a stall. */
+function stalled(audio, then) {
+  let was = -1, still = 0; audio.addEventListener('ended', () => clearInterval(timer));
+  const timer = setInterval(() => {
+    if (sound !== audio) { clearInterval(timer); return; }
+    if (document.hidden || audio.paused && was < 0) return; // not started: the text and its button are there
+    still = audio.currentTime === was ? still + 1 : 0; was = audio.currentTime;
+    if (still >= 6) { clearInterval(timer); then(); }
+  }, 500);
+}
 /** Plays one line to its end. Without a recording it stays on the screen long enough to read. */
 function say(url, mine, t) {
   if (!url) return wait(Math.min(5200, 1300 + t.length * 45));
-  return new Promise((done) => { const a = sound = new Audio(url); a.onended = () => setTimeout(done, 300); a.onerror = a.onpause = () => { if (mine !== run || a.error) done(); }; a.play().catch(() => wait(1800).then(done)); setTimeout(() => { if (!a.currentTime && !a.ended) done(); }, 9000); }); // a line that never arrives does not stop the story
+  return new Promise((done) => { const a = sound = new Audio(url); a.onended = () => setTimeout(done, 300); a.onerror = a.onpause = () => { if (mine !== run || a.error) done(); }; a.play().catch(() => wait(1800).then(done)); stalled(a, done); setTimeout(() => { if (!a.currentTime && !a.ended) done(); }, 9000); }); // a line that never arrives does not stop the story
 }
 
 /** After a wrong choice: what you chose, what happened, and a way back. r: the clip, when there is one. */
 function outcome(chosen, answer, r) {
-  stage();
   panel(r?.outcome === 'caught' && text('verdict caught', L.ui.caught), el('div', { className: 'cause' }, el('div', {}, el('h2', {}, el('span', { className: 'cross', textContent: '✗ ' }), L.ui.yours), ...chosen), answer && el('div', {}, el('h2', { textContent: answer.who === 'n' ? scene().place : person(answer.who) }), el('p', { textContent: answer.text }))),
     row(button(L.ui.choose, challenge, 'go'), won.has(scene().id) && button(L.ui.next, onward), r && !r.unsaid && hearAgain(r)));
 }
@@ -187,7 +217,7 @@ async function muddled(picked, right) {
     panel(line);
     const r = await api('/play', { lang, level: s.id, choice: 0, peek: true }).catch(() => null); if (mine !== run) return;
     if (r && !r.unsaid) {
-      const a = sound = new Audio(file(`/api/chupke/turn/${r.id}/audio`)); await loaded(a).catch(() => {});
+      const a = sound = await take(r.id).catch(() => new Audio());
       for (const [i, t] of picked.entries()) {
         if (mine !== run) return; const p = r.parts[right.indexOf(t)], span = line.children[i]; span.className = 'normal'; span.setAttribute('data-on', '');
         a.currentTime = Math.max(0, p.start - 0.05); try { await a.play(); } catch { break; } while (mine === run && !a.ended && a.currentTime < p.end + 0.1) await wait(40); a.pause(); span.removeAttribute('data-on');
@@ -233,7 +263,7 @@ async function send(c, ways) {
     const good = r.outcome === 'success' || r.fault === 'nobody'; // when the judges are not sure, the player gets the benefit of the doubt
     if (wrong) {
       mark(false); tries++; seenIn().set(key, 'bad');
-      if (r.outcome === 'caught') { panel(text('verdict caught', L.ui.caught)); await world?.finish('caught'); if (mine !== run) return; stage(); }
+      if (r.outcome === 'caught') { panel(text('verdict caught', L.ui.caught)); await world?.finish('caught'); if (mine !== run) return; } // they stay caught while somebody answers
       const k = c.id - 1, answer = ['ways', 'feel'].includes(s.kind) ? s.wrong[k] : null, end = () => outcome(card(s.kind === 'dial' ? { ...c, steps: c.steps.map((x) => ({ ...x, text: null })) } : c), answer, r);
       if (answer) converse('wrong', k, end); else end();
     } else if (good) { if (s.id !== 'sunrise') mark(true); seenIn().set(key, 'good'); success(); }
@@ -253,9 +283,13 @@ async function success() {
   await (world?.finish('success') ?? wait(900));
   if (mine !== run) return;
   const s = scene(), left = s.id !== 'sunrise' && s.kind !== 'moment' && s.kind !== 'order' && s.choices.length + (s.kind === 'words' ? s.others.length : 0) > seenIn().size;
-  if (left) { stage(); panel(text('verdict won', L.ui.won), row(button(L.ui.next, onward, 'go'), button(L.ui.more, challenge))); } else onward();
+  if (left) { panel(text('verdict won', L.ui.won), row(button(L.ui.next, onward, 'go'), button(L.ui.more, challenge))); } else onward();
 }
-function onward() { stop(); converse('after', null, () => (at < L.scenes.length - 1 ? open(at + 1) : end())); }
+async function onward() {
+  stop(); const mine = run;
+  if (world && !world.won) { $('#panel').replaceChildren(text('verdict won', L.ui.won)); await world.finish('success'); if (mine !== run) return; } // what comes next starts where a success ends
+  converse('after', null, () => (at < L.scenes.length - 1 ? open(at + 1) : end()));
+}
 
 /** The player did well and the voice did not. Sending him again is free of blame, and so is going on. */
 async function slipped(r, again) {
@@ -309,10 +343,14 @@ function ready(r, mine, again) {
   begin();
 }
 
-/** Waits until a clip can be played. A connection that hangs is asked once more, and then the player gets a way to try again. */
-async function loaded(audio, tries = 2) {
-  const once = () => new Promise((ok, no) => { const late = setTimeout(() => no(new Error('The clip did not arrive. Check your connection and try again.')), 9000), over = (f) => () => { clearTimeout(late); f(); }; audio.oncanplaythrough = over(ok); audio.onerror = over(() => no(new Error('The clip could not be played.'))); audio.load(); });
-  for (;;) try { return await once(); } catch (e) { if (!--tries) throw e; }
+/** One recorded take of Mithu, fetched completely before it plays, so that a slow connection cannot stop it half way. */
+const takes = new Map();
+async function take(id, tries = 2) {
+  for (; !takes.has(id);) try { const r = await fetch(file(`/api/chupke/turn/${id}/audio`), within(8000)); if (!r.ok) throw new Error(r.status); takes.set(id, URL.createObjectURL(await r.blob())); }
+    catch { if (!--tries) throw new Error('The clip did not arrive. Check your connection and try again.'); }
+  const audio = new Audio(takes.get(id)); audio.preload = 'auto';
+  await Promise.race([wait(1500), new Promise((ok) => { audio.oncanplaythrough = audio.oncanplay = ok; audio.onerror = ok; audio.load(); })]); // some browsers never say that they are ready
+  return audio;
 }
 
 /** A clock that looks like an audio clip, for a line nobody has recorded yet: the words light up and the guards react as the story says. */
@@ -320,33 +358,36 @@ class Quiet {
   constructor(seconds) { this.seconds = seconds; this.done = 0; this.since = null; }
   get paused() { return this.since == null; }
   get currentTime() { return Math.min(this.seconds, this.done + (this.paused ? 0 : (performance.now() - this.since) / 1000)); }
-  load() { setTimeout(() => this.oncanplaythrough?.()); }
   async play() { this.since = performance.now(); this.timer = setTimeout(() => { this.done = this.seconds; this.since = null; this.onended?.(); }, (this.seconds - this.done) * 1000); }
   pause() { if (this.paused) return; clearTimeout(this.timer); this.done = this.currentTime; this.since = null; this.onpause?.(); }
 }
 
 /** Plays the clip and moves everything from the audio's own clock. head: shown instead of the words. tick(t): true ends it. */
 async function play(r, mine, { replay = false, head, tick } = {}) {
-  const audio = sound = r.unsaid ? new Quiet(r.duration) : new Audio(file(`/api/chupke/turn/${r.id}/audio`)), line = replay || (head && !r.unsaid) ? null : words(r.parts), spans = line?.querySelectorAll('span');
-  if (!replay) { panel(r.unsaid && text('unsaid', L.ui.unsaid), head, line); stage(); }
-  await loaded(audio);
-  if (mine !== run) return;
+  const line = replay || (head && !r.unsaid) ? null : words(r.parts), spans = line?.querySelectorAll('span');
+  if (!replay) { panel(r.unsaid && text('unsaid', L.ui.unsaid), head, line); }
+  const audio = r.unsaid ? new Quiet(r.duration) : await take(r.id);
+  if (mine !== run) return; sound = audio;
   if (!replay) world?.startLine(r.duration);
   await audio.play().catch(() => { if (mine === run) throw new Error('Your browser blocked the sound. Allow sound for this page and try again.'); });
   if (replay) return;
   let next = 0;
   const happen = (ev) => { if (ev.cue) world?.cue?.(ev.cue); else world?.guard(ev.guard, ev.state); };
   await new Promise((done) => {
-    let over = false; const end = () => { over = true; done(); };
+    let over = false, halt = false, t = 0, was = -1, seen = performance.now(), moved = seen; const end = () => { over = true; done(); };
     audio.onended = audio.onpause = end;
     (function frame() {
       if (over || mine !== run) return end();
-      const t = audio.currentTime, m = r.moments[Math.min(r.moments.length - 1, Math.round(t / 0.05))];
-      world?.update({ t, duration: r.duration, state: m.state, level: m.level });
-      if (tick?.(t)) audio.pause();
+      // The clip leads. If it stops moving, a plain clock takes over, so the words and the guards never freeze.
+      const now = performance.now(), dt = Math.min(0.25, (now - seen) / 1000); seen = now;
+      if (audio.currentTime !== was) { was = audio.currentTime; moved = now; if (!halt) t = was; } else if (!halt && now - moved > 1500) halt = true;
+      if (halt && (t += dt) >= r.duration) return end();
+      const m = r.moments[Math.min(r.moments.length - 1, Math.round(t / 0.05))];
+      if (m) world?.update({ t, duration: r.duration, state: m.state, level: m.level });
+      if (tick?.(t)) { audio.pause(); return end(); }
       for (; next < r.events.length && r.events[next].t <= t; next++) {
         happen(r.events[next]);
-        if (r.events[next].state === 'awake') setTimeout(() => { if (mine === run) audio.pause(); }, 700); // caught: the line is cut short
+        if (r.events[next].state === 'awake') setTimeout(() => { if (mine === run) { audio.pause(); end(); } }, 700); // caught: the line is cut short
       }
       if (spans) r.parts.forEach((p, k) => spans[k].toggleAttribute('data-on', t >= p.start - 0.05 && t <= p.end + 0.2));
       requestAnimationFrame(frame);
@@ -456,7 +497,7 @@ function tags() {
 
 try {
   S = await api('/play'); if (S.recorded && !localStorage.getItem('chupke-tongue')) lang = Object.keys(S.languages).find((k) => S.languages[k].code.slice(0, 2) === navigator.language.slice(0, 2)) || 'english'; H = await api('/words', null, '/api/hear').catch(() => null); speak(lang); $('#tongue').onclick = switcher; start();
-  try { const { World } = await import('../chupke/world.js'); world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); if (place) world.setLevel(place); else stage(); } catch (e) { console.error(e); } // it can be played without 3D
+  try { const { World } = await import('../chupke/world.js'); world = safely(new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches })); if (place) world.setLevel(place); else stage(); } catch (e) { console.error(e); } // it can be played without 3D
   window.chupke = { get world() { return world; } };
   tags();
 } catch (e) { $('#panel').textContent = `The game could not start: ${e.message}`; }

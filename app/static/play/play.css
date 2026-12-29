@@ -21,6 +21,10 @@ button:hover:not(:disabled),nav a:hover{border-color:var(--lamp)}button:active:n
 .menu h1{font-size:clamp(3.4rem,8vw,6rem);line-height:.95;margin:0 0 14px;color:var(--lamp)}.menu p{max-width:52ch;font-size:1.08rem}
 .menu nav{display:flex;flex-direction:column;gap:8px}.menu nav a{padding:13px 20px}.menu nav .go{font-size:1.25rem}
 
+/* between two scenes */
+#veil{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:24px;background:#070b20;opacity:0;transition:opacity .4s ease;cursor:pointer}#veil.on{opacity:1}
+#veil p{font:600 clamp(1.8rem,5vw,3.4rem)/1.25 var(--serif),var(--text);color:var(--lamp);text-align:center;text-wrap:balance;opacity:0;transform:translateY(10px);transition:opacity .6s ease .25s,transform .6s ease .25s}#veil.on p{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){#veil,#veil p{transition:none;transform:none}}
 /* the game */
 header{position:fixed;inset:0 0 auto;z-index:1;min-height:60px;display:flex;align-items:center;gap:20px;padding:0 20px;background:linear-gradient(#0b1130e6,#0b113000)}
 .brand{font:600 1.35rem var(--serif);color:var(--lamp);text-decoration:none}#tongue{margin-left:auto;padding:7px 14px}
