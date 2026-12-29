@@ -39,7 +39,7 @@ cd YEARENDHACK_SARVAM
 git clone https://github.com/harribhaupotter/YEARENDHACK_SARVAM.git
 cd YEARENDHACK_SARVAM
 copy .env.example .env
-uv run --python 3.13 --with-requirements requirements.txt python -m uvicorn app.main:app --port 8001
+uv run --python ">=3.11,<3.15" --with-requirements requirements.txt python -m uvicorn app.main:app --port 8001
 ```
 
 Then open **http://127.0.0.1:8001**. The first start takes about a minute.
