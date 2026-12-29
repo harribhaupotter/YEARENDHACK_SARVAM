@@ -486,7 +486,7 @@ def summarise(test_id, lim, params, clips, guesses=(), baseline=None):
             head, out["unmeasured"] = "No number of 4 or more digits in the input, so nothing was measured.", True
         column("Numbers lost", lambda n, cs: fmt(rate[n], "%"))
     elif test_id == "settings":
-        usual = mid(have(by["Default"], "speech_s"))
+        usual = mid(have(by.get("Default", []), "speech_s"))  # the page also asks while clips are still arriving
         for n, cs in by.items():
             m = re.search(r"pace=([\d.]+)", n)
             for c in cs:

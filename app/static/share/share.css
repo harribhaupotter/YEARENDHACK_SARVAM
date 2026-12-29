@@ -1,0 +1,10 @@
+/* The first page of the recorded website. Colours and buttons come from play.css. */
+.share{overflow-x:hidden}
+.share .top{position:relative;min-height:96vh;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;padding:120px max(24px,calc(50vw - 520px)) 60px;background:linear-gradient(#0d143300 20%,#0d1433d9 62%,#0d1433)}
+.share h1{font-size:clamp(3.6rem,10vw,6.6rem);line-height:.95;margin:0;color:var(--lamp);width:max-content}.share .top p{max-width:58ch;font-size:1.17rem}.share .top .note{font-size:.98rem}
+.share .btn{display:inline-block;padding:13px 24px;transition:border-color .16s,background .16s}.share .btn:hover{border-color:var(--lamp)}.share .go.btn:hover{background:#ffc261}
+.share .rest{position:relative;background:var(--night);padding:50px max(24px,calc(50vw - 520px)) 80px;display:grid;gap:96px}
+.share h2{font-size:clamp(1.6rem,3.6vw,2.2rem);line-height:1.2;margin:0 0 12px}.share section p{max-width:56ch;color:#dfe0ee;margin:0 0 20px;line-height:1.65}
+.steps3{list-style:none;counter-reset:n;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 40px}.steps3 li{counter-increment:n;display:grid;gap:6px;align-content:start;line-height:1.6}.steps3 li::before{content:counter(n);font:600 2.3rem/1 var(--serif);color:var(--lamp);margin-bottom:8px}.steps3 b{font-size:1.12rem;font-weight:650}.steps3 span{color:var(--mute)}
+.door{display:grid;grid-template-columns:1.1fr 1fr;gap:36px 64px;align-items:center}.door dl{margin:0}.door dl div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:15px 0;border-top:1px solid var(--line)}.door dl div:last-child{border-bottom:1px solid var(--line)}.door dt{color:#dfe0ee}.door dd{margin:0;font-size:1.35rem;font-weight:650;white-space:nowrap}
+@media(max-width:760px){.steps3,.door{grid-template-columns:minmax(0,1fr)}.share .rest{gap:68px}.share .top{padding-bottom:36px}}

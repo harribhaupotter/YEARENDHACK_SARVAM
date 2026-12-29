@@ -5,7 +5,7 @@ import { Character } from './next/character.js';
 import { Dots, Mist, Mood, Ripples } from './world/fx.js';
 import { BAY, Haveli, WALL_Z, materials } from './next/haveli.js';
 import { Mithu } from './world/mithu.js';
-import { MOODS, STAGES } from './world/scenes.js';
+import { MOODS, STAGES, walk } from './world/scenes.js';
 import { Village } from './world/village.js';
 
 const MOON = new THREE.Vector3(0.22, -0.66, 0.72).normalize(); // direction the moonlight travels
@@ -16,7 +16,9 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 const mix = (a, b, t) => a + (b - a) * t;
 
-// guards: x, z, heading, first state. view: centre x, width, height. small: the same for tall, narrow screens.
+// Nobody hides in plain sight: whoever is hiding from a guard who is awake has a column or a bush on the straight line between them,
+// or is behind his back. via: the way Meera and the thief take to the door. hideout: where Meera runs instead of the door.
+// guards: x, z, heading, first state. search: where he looks once he is lured away. view: centre x, width, height. small: the same for tall, narrow screens.
 const LEVELS = {
   sleeping: {
     bays: ['niche', 'jaali', 'open', 'jaali', 'niche', 'door', 'jaali', 'niche'], door: 5, doorX: 3.1,
@@ -32,9 +34,10 @@ const LEVELS = {
   },
   distraction: {
     bays: ['niche', 'open', 'jaali', 'niche', 'jaali', 'door', 'open', 'niche'], door: 5, doorX: 3.4,
-    path: [-3.5, 2.3], thief: [-3.55, -1.7, 1.1], hoops: [[-1.15, 2.42, -1.0]], columns: [[-3.0, -1.1]], partner: [1.75, -1.35, -0.5], delay: 0.35, decoy: [-3.35, 1.8, 0.9],
-    guards: [{ x: 3.35, z: -1.45, h: -0.7, state: 'watching', lure: [[2.9, 1.1], [-2.7, 1.2]] }, { x: 0.35, z: -1.55, h: 0.3 }],
-    view: [0, 9, 3.6], small: [5.2, 3.7], rugs: [[-0.4, 0.35, 6.4, 1.9]], lanterns: [[1.6, 2.95, -1.6], [-3, 2.95, -1.5]], urns: [[-1.1, -1.95, 1]],
+    path: [-3.5, 2.3], thief: [-3.55, -1.7, 1.1], hoops: [[-1.15, 2.42, -1.0]], columns: [[-3.0, -1.1], [1.4, -1.5]], partner: [0.62, -1.72, 0.9], delay: 0.35, decoy: [4.35, 1.5, 1.0],
+    via: [[[0.75, -0.75], [2.3, -0.75]], [[-2.7, -0.4], [2.0, -0.4]]],
+    guards: [{ x: 4.1, z: -1.3, h: 0.75, state: 'watching', search: 0.4, lure: [[3.8, -0.2], [3.75, 0.7]] }, { x: -0.8, z: -1.55, h: -0.2 }],
+    view: [0.5, 9.4, 3.7], small: [6.6, 3.7], rugs: [[-0.7, 0.35, 6.0, 1.9]], lanterns: [[1.6, 2.95, -1.6], [-3, 2.95, -1.5]], urns: [[-1.75, -1.95, 1]], planters: [[4.3, 1.45, 1.1]],
   },
   code: {
     bays: ['niche', 'jaali', 'open', 'niche', 'jaali', 'vault', 'jaali', 'niche'], door: 5, doorX: 1.9,
@@ -43,16 +46,17 @@ const LEVELS = {
   },
   time: {
     bays: ['niche', 'open', 'jaali', 'niche', 'door', 'jaali', 'open', 'niche', 'jaali'], door: 4, doorX: 1.2,
-    path: [-3.5, 0.3], hoops: [[-1.1, 2.42, -1.0]], partner: [0.35, -1.4, -0.9], guards: [{ x: 3.1, z: -0.75, h: -1.2, state: 'patrolling' }],
-    view: [0.1, 9, 3.6], small: [5.2, 3.7], rugs: [[-0.2, 0.35, 6.4, 1.9]], lanterns: [[2.75, 2.95, -1.6], [-2.9, 2.95, -1.5]], urns: [[-1.6, -1.95, 1]],
+    path: [-3.0, 0.3], exit: 'hide', thief: [-2.95, -1.8, 1.1], hoops: [[-0.4, 2.42, -1.0]], columns: [[-1.35, -1.5]], partner: [0.45, -1.4, 0.6], hideout: [[-0.6, -0.8], [-1.6, -0.85], [-2.05, -1.7]],
+    guards: [{ x: 3.9, z: -0.75, h: 1.75, state: 'patrolling' }],
+    view: [0.4, 9.2, 3.6], small: [6.2, 3.7], rugs: [[-0.2, 0.35, 6.4, 1.9]], lanterns: [[2.75, 2.95, -1.6], [-2.9, 2.95, -1.5]], urns: [[-3.8, -1.95, 1]],
   },
   // Scenes with their own story, see world/scenes.js. thief: x, z, heading. focus: middle of the view on tall screens.
   signal: {
     stage: 'signal', mood: 'court', disguise: true,
     bays: ['niche', 'jaali', 'open', 'open', 'door', 'jaali', 'niche'], door: 4, doorX: 3.2,
-    path: [-1.95, 2.6], thief: [-1.95, 0.45, 0.9], partner: [0.72, -1.72, -0.9], wait: [2.45, -1.75], guards: [{ x: -0.55, z: 0.4, h: -1.2, state: 'posted' }],
+    path: [-2.3, 2.6], thief: [-2.3, 0.45, 0.9], partner: [1.6, -1.75, -0.9], wait: [2.6, -1.75], guards: [{ x: -0.95, z: 0.4, h: -1.2, state: 'posted' }],
     view: [0.2, 8.6, 3.5], small: [4.7, 3.6], focus: -0.55, rugs: [], lanterns: [[4.75, 2.95, -1.5], [1.7, 2.95, -1.5]], urns: [],
-    columns: [[0.62, -1.15]], planters: [[-3.5, -1.75, 1], [-1.6, -1.9, 0.8], [4.75, -1.6, 0.9]], moon: -3.2,
+    columns: [[1.15, -1.3]], planters: [[-3.5, -1.75, 1], [-1.6, -1.9, 0.8], [4.75, -1.6, 0.9]], moon: -3.2,
   },
   party: {
     stage: 'party', mood: 'party', disguise: true, decor: 'party',
@@ -64,9 +68,9 @@ const LEVELS = {
   ghost: {
     stage: 'ghost', mood: 'ghost', hoops: [[-0.1, 2.35, -1.9]],
     decor: 'ghost', bays: ['open', 'jaali', 'open', 'jaali', 'open', 'door', 'jaali', 'open'], door: 5, doorX: 3.4,
-    path: [-2.7, 2.6], thief: [-3.0, -1.6, 1.1], partner: [-1.98, -1.75, 1], guards: [{ x: 0.75, z: 0.2, h: -1.1, state: 'posted', chase: [[-1.5, -0.35], [-3.1, -0.25], [-3.95, -0.8]] }],
+    path: [-2.7, 2.6], thief: [-3.7, -1.88, 1.1], partner: [-2.95, -1.8, 1], guards: [{ x: 0.75, z: 0.2, h: -1.1, state: 'posted', chase: [[-1.5, -0.35], [-3.1, -0.25], [-3.95, -0.8]] }],
     view: [0.1, 9, 3.6], small: [5, 3.7], focus: -0.9, rugs: [[-0.4, 0.35, 6.4, 1.9]], lanterns: [[-4.6, 2.95, -1.4], [1.7, 2.95, -1.4], [4.95, 2.95, -1.4]], urns: [[-4.6, -1.8, 1]],
-    columns: [[-2.3, -1.1]], curtain: '#c4d2ff',
+    columns: [[-2.3, -1.35]], curtain: '#c4d2ff',
   },
   // The places of the story that are only talk, or are played in their own way. cast: who else is there, see wear() in character.js.
   banyan: {
@@ -93,14 +97,14 @@ const LEVELS = {
   },
   merchant: {
     stage: 'meet', mood: 'dark', disguise: true, exit: 'flee', hide: true, perch: 'dark', gaze: 0.9, hoops: [[-0.75, 2.3, -1.2]],
-    bays: ['jaali', 'open', 'niche', 'open', 'jaali', 'open', 'door'], door: 6, doorX: 7.6, path: [-2.6, 2], thief: [-3.1, -1.5, 1.2], partner: [-2.25, -1.75, 1.2], guards: [], columns: [[-1.75, -0.95]],
+    bays: ['jaali', 'open', 'niche', 'open', 'jaali', 'open', 'door'], door: 6, doorX: 7.6, path: [-2.6, 2], thief: [-3.25, -1.85, 1.2], partner: [-2.5, -1.75, 1.2], guards: [], columns: [[-1.75, -1.42]],
     cast: [{ who: 'merchant', kind: 'noble', x: 1.75, z: -0.4, h: -0.5, cloth: '#3f8f6a' }],
     view: [0, 8.8, 3.6], small: [5, 3.7], focus: 0, rugs: [], lanterns: [[2.9, 2.95, -1.5]], urns: [[3.6, -1.9, 1]],
   },
   crossing: {
     stage: 'crossing', mood: 'court', disguise: true, perch: 'open', gaze: 0.2, hoops: [[0.3, 2.45, -1.0]],
-    bays: ['jaali', 'open', 'niche', 'open', 'jaali', 'niche', 'door', 'jaali'], door: 6, doorX: 4.3, path: [-2.7, 3.7], thief: [-3.65, 0.2, 1.2], partner: [-2.7, -0.1, 1.2],
-    guards: [{ x: -1.0, z: -1.35, h: 0.4, state: 'posted' }, { x: 1.95, z: -1.35, h: -0.4, state: 'posted' }],
+    bays: ['jaali', 'open', 'niche', 'open', 'jaali', 'niche', 'door', 'jaali'], door: 6, doorX: 4.3, path: [-2.7, 3.7], thief: [-3.65, 1.0, 1.2], partner: [-2.7, 0.8, 1.2],
+    guards: [{ x: -1.3, z: -1.7, h: 0.3, state: 'posted' }, { x: 2.0, z: -1.7, h: -0.3, state: 'posted' }], planters: [-3.7, -2.72, -1.74, -0.76, 0.22, 1.2, 2.18, 3.16].map((x) => [x, 0, 1.15]),
     view: [0, 10.2, 3.8], small: [5.4, 3.8], focus: 0, rugs: [], lanterns: [[-2.6, 2.95, -1.5], [0.9, 2.95, -1.5], [3.2, 2.95, -1.5]], urns: [[-4.2, -1.9, 1]], moon: -3.4,
   },
   truth: {
@@ -342,19 +346,17 @@ export class World {
       c.heading = this.face(p, q);
       if (this.ending?.outcome === 'caught' && Math.hypot(q.x - p.x, q.z - p.z) > 1.35) go(q.x, q.z + 0.05, 2.7);
     } else if (g.state === 'watching') c.heading = spec.h + Math.sin(this.time * 0.6) * 0.35;
-    else if (g.state === 'distracted') c.heading = -RIGHT + Math.sin((this.time - (g.arrived || 0)) * 1.3) * 0.9;
+    else if (g.state === 'distracted') c.heading = (spec.search ?? -RIGHT) + (spec.search === undefined ? 1 : 0.5) * Math.sin((this.time - (g.arrived || 0)) * 1.3) * 0.9;
     else if (g.state === 'patrolling') {
       if (this.line) { // out along the gallery, back exactly on time
         const u = clamp((this.time - this.line.at) / this.patrol), far = Math.min(4.6, 1.1 * this.patrol + 0.6);
-        const x = spec.x - 0.35 + far * Math.sin(u * Math.PI) - 0.5 * ease((u - 0.8) / 0.2);
-        c.heading = u >= 1 ? -RIGHT + 0.2 : u < 0.5 ? RIGHT : -RIGHT;
+        const x = spec.x + far * Math.sin(u * Math.PI) - 0.85 * ease((u - 0.8) / 0.2);
+        c.heading = u >= 1 ? -RIGHT + 0.35 + 0.35 * Math.sin((this.time - this.line.at) * 1.1) : u < 0.5 ? RIGHT : -RIGHT;
         p.x += (x - p.x) * Math.min(1, dt * 14);
         if (u >= 1) g.mood.set('ask');
       } else {
-        const a = this.time * 0.55; g.mood.set(null);
-        const x = spec.x + 0.45 * Math.sin(a), d = Math.cos(a);
-        if (Math.abs(d) > 0.25) c.heading = d > 0 ? RIGHT : -RIGHT; else c.heading = 0.1;
-        p.x += (x - p.x) * Math.min(1, dt * 4);
+        g.mood.set(null); c.heading = spec.h + 0.2 * Math.sin(this.time * 0.55); // at the far end, with his back to them
+        p.x += (spec.x - p.x) * Math.min(1, dt * 4);
       }
     }
   }
@@ -417,19 +419,24 @@ export class World {
 
   /** Ending animation at progress u, 0 to 1. */
   pose(u) {
-    const { outcome, from } = this.ending, d = this.haveli.door, T = this.thief, P = this.partner;
+    const { L } = this, { outcome, from } = this.ending, d = this.haveli.door, T = this.thief, P = this.partner;
     this.endAt = u;
     if (this.stage) { this.stage.end(this, u, outcome, from); return; }
+    if (outcome === 'success' && L.hideout) { // behind the pillar, before the guard is back
+      const v = ease((u - 0.03) / 0.3); walk(P, [[from[1].x, from[1].z], ...L.hideout], v); P.pose = T.pose = 'crouch'; if (v >= 1) P.heading = RIGHT - 0.5; T.heading = RIGHT - 0.3;
+      return;
+    }
     if (outcome === 'success') {
       if (u < 0.22) { T.pose = 'crouch'; T.heading = RIGHT - 0.2; P.pose = 'stand'; P.heading = -0.35; return; } // Mithu lands on Meera, and there is a moment of joy
       u = (u - 0.22) / 0.78;
       this.door = ease(u / 0.26);
       this.haveli.open(this.door);
       if (this.wheels) { const f = ease((u - 0.02) / 0.2); this.wheels.group.position.y = mix(this.wheels.y, 0.36, f * f); this.wheels.group.rotation.x = -f * 0.5; this.wheels.group.position.z = WALL_Z + 0.04 + f * 0.62; this.wheels.group.position.x = d.x + f * 0.9; }
-      [[P, from[1], 0.3, 0.72], [T, from[0], 0, 1]].forEach(([c, a, start, end]) => {
+      [[P, from[1], L.via ? 0 : 0.3, 0.72], [T, from[0], L.via ? 0.25 : 0, 1]].forEach(([c, a, start, end], i) => {
         const v = clamp((u - start) / (end - start)), turn = 0.55, gate = d.z + 0.55;
         c.pose = 'crouch';
-        if (v < turn) { const k = ease(v / turn); c.group.position.set(mix(a.x, d.x, k), 0, mix(a.z, gate, k)); if (v > 0) c.heading = Math.atan2(d.x - a.x, gate - a.z); }
+        if (v < turn && L.via) walk(c, [[a.x, a.z], ...L.via[i], [d.x, gate]], ease(v / turn));
+        else if (v < turn) { const k = ease(v / turn); c.group.position.set(mix(a.x, d.x, k), 0, mix(a.z, gate, k)); if (v > 0) c.heading = Math.atan2(d.x - a.x, gate - a.z); }
         else { c.group.position.set(d.x, 0, mix(gate, d.z - 2.2, (v - turn) / (1 - turn))); c.heading = Math.PI; }
         c.group.visible = v < 0.985;
       });
@@ -480,7 +487,7 @@ export class World {
       const bird = this.line && (!e || e.outcome !== 'success'), me = bird ? this.mithu.pos.x : e?.outcome === 'success' && this.line ? this.partner.group.position.x : this.thief.group.position.x, g = this.guards.find((k) => k.state === 'awake');
       const want = g ? me + clamp((g.c.group.position.x - me) / 2, -seen * 0.36, seen * 0.36) : me + lead; // show both when a guard is up
       x = clamp(want, Math.min(lo, hi), Math.max(lo, hi));
-      if (this.tight && this.ending?.outcome === 'success') x = hi;
+      if (this.tight && this.ending?.outcome === 'success') x = L.hideout ? clamp(this.partner.group.position.x + 1.1, Math.min(lo, hi), hi) : hi;
     }
     if (this.close > 0.001) x = mix(x, ring ? this.mithu.pos.x - 0.4 : !this.stage && e?.outcome === 'success' ? this.partner.group.position.x : this.thief.group.position.x + (this.stage ? 0.75 : 0.3), 0.8 * this.close);
     const T = this.thief.group.position; x = mix(x, T.x + 0.24, near2);

@@ -113,6 +113,15 @@ another way, ten times each. On 27 December 2026 a Hindi sentence that starts wi
 picks the voice, transliteration writes English words in the page's own script, Bulbul reads, Saaras listens, and Sarvam-105B helps
 to mark what may be wrong. The page is sent to Sarvam. The limit is `CAP` in `book/page.py`, 60 credits in total.
 
+**Repair a story** (`narrate/`, `app/narrate.py`). `/narrate` reads a long script in requests of at most 500 characters, checks each part, and
+reads only the bad parts again. It looks for skipped words, an early stop, repeats, formatting read aloud, wrong words, long silences, a voice that
+changes, and a whisper that fades. It tries the same text again, then one sentence per request, and keeps the best take. For a wrong name it asks
+you how the name sounds. **It only has a mock voice so far** (`espeak-ng`, which must be installed), and that voice makes mistakes on purpose.
+A wrong word that shares two thirds of its letters with the right one is not noticed, because transcribers vary spellings that much too.
+The mock knows its own words, so catching every planted mistake shows that the parts work together, not how good the check is on the real model.
+The limits for pitch, volume and silence come from 101 recorded parts of the real model, in `narrate/check.py`. `python -m narrate` runs all 11 languages offline.
+Emotions other than a whisper, and sounds such as a laugh, are not checked.
+
 **The words** are in `chupke/lines.yaml`, for the first eight scenes and in `chupke/tale/` for the others. The choices are in `chupke/play.py`. Hindi and English lines are the
 original ones. The other nine languages were written by Claude, so have a native speaker read them. Gujarati, Odia and Malayalam borrow
 Hindi voices, because the new model has none of their own.
@@ -170,7 +179,19 @@ main findings come first, and the keys W, N, S and X answer. What people heard i
 **Pack for Sarvam.** One zip with the findings, the clips (good and bad from the same voice where possible) and the exact
 request with its request ID.
 
-**A demo from a link.** `python -m chupke.demo record` makes the clips (about 5 credits), and `python -m chupke.demo build FOLDER`
+**The story from a link.** `python -m chupke.share record CREDITS LANGUAGE...` records everything a player of the 16 scenes can hear, and
+`python -m chupke.share build FOLDER` writes a plain website with a first page, the game and the dashboard, in all 11 languages. A line
+without a recording is shown as text, the page says so, and it is never counted. Its outcome is what the story says for that choice. Record
+again and build again to fill the gaps. Things to know:
+
+- The first take is what a player hears first, good or bad. Only slips get more takes (up to two), for "send him again".
+- One voice plays Mithu in each language: the first in the list, not the best.
+- Every choice is recorded, the wrong ones too, so a player can hear what each one leads to.
+- The code is always 4715, and the last scene offers four recorded directions instead of any mix.
+- The listening scenes, the microphone and free play are not in it. What players answer stays in their browser and is not collected.
+- Its clips are never counted in the findings.
+
+**Free play from a link.** `python -m chupke.demo record` makes the clips (about 5 credits), and `python -m chupke.demo build FOLDER`
 writes a plain website: the full 3D game with recorded Sarvam answers, slips included, and the findings. It needs no key and no server
 code. Try it with `python -m http.server -d FOLDER`.
 
@@ -201,7 +222,7 @@ works offline. It slips on purpose sometimes, and its results are never mixed wi
 game's spending (default 100). One turn costs roughly 0.1 to 0.3 credits.
 
 Code: `chupke/levels.py` (scenes and judging), `chupke/listen.py` (whisper, normal or shout), `chupke/sounds.py` (laugh, cry, sigh, cough), `chupke/act.py` (your performance to cards), `chupke/engine.py` (turns, retests,
-fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `chupke/pack.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
+fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `chupke/pack.py`, `chupke/share.py`, `chupke/demo.py`, `chupke/report.py` (findings), `app/static/chupke/` (the 3D game). Retrain with `python -m chupke.train MANIFEST.json`.
 
 ## Pages
 
@@ -211,9 +232,11 @@ fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `
 | `/chupke` | The game, in 11 languages |
 | `/chupke/free` | Free play: your own words, the microphone and every setting, in Hindi and English |
 | `/chupke/findings` | What the game found |
+| `/dashboard` | How the voice was tested: charts, clips and the 12 stress tests |
 | `/chupke/listen` | Only the listening scenes |
 | `/breaks` | What breaks: the wide test, 30 takes of the worst texts, and what people heard |
 | `/read` | Read a page: a photo or PDF becomes a checked recording |
+| `/narrate` | Repair a story, with a mock voice |
 | `/tests` | Testing room: links to every tool |
 | `/voice-tests`, `/lab`, `/arena` | Live voice tests, stress tests, blind arena |
 

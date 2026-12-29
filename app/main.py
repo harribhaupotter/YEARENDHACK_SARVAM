@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config
-from app import breaks, chupke, export, hear, lab, live, pages, read
+from app import breaks, chupke, export, hear, lab, live, narrate, pages, read
 from chupke.engine import studio
 from db import store
 from lab import engine
@@ -33,6 +33,7 @@ app.include_router(chupke.router)
 app.include_router(hear.router)
 app.include_router(breaks.router)
 app.include_router(read.router)
+app.include_router(narrate.router)
 app.include_router(pages.router)
 app.mount("/static", StaticFiles(directory=config.ROOT / "app" / "static"), name="static")
 
