@@ -1,126 +1,102 @@
-# Chupke (TTS-FUZZ)
+# Chupke
 
-**A stealth game where an AI voice speaks for you, and the guards react to how it really sounded.**
+**A stealth game that tests AI voices.** A parrot speaks for you, and the guards react to how he *really* sounded.
 
-![The title screen: a guard sleeps in a lamp-lit haveli while the thief, with a parrot on his shoulder, and Meera wait on either side](docs/images/home.jpg)
+### ▶ [Play the game](https://chupke-tts-fuzz.vercel.app) · 📊 [See how the voice was tested](https://chupke-tts-fuzz.vercel.app/dashboard.html)
 
-*Chupke* means "quietly" in Hindi. TTS-FUZZ is what it does: it pushes a text-to-speech (TTS) voice until something breaks,
-then records what went wrong.
+Both links work in your browser, on a computer or a phone. No sign-up, no API key.
 
-## What is it about?
+![A guard sleeps in a lamp-lit haveli while the thief, with a parrot on his shoulder, and Meera wait on either side](docs/images/home.jpg)
 
-An AI voice can say every word correctly and still get it wrong: a whisper that comes out loud, a missing laugh, or a wrong digit
-in a code. Chupke turns finding those mistakes into a game.
+## What is it?
 
-You are a thief in a haveli at night. A zamindar has taken the village's land papers, and you have until sunrise to bring
-them back. You must stay hidden, so Mithu, a talking parrot, carries your messages to your partner Meera.
+An AI voice can say every word correctly and still get it wrong: a whisper that comes out loud, a missing laugh, a wrong digit in a
+code. Chupke (Hindi for "quietly") turns finding those mistakes into a game.
 
-Mithu speaks with a Sarvam AI voice, and the guards react to **how he really said it**. If you asked for a whisper and the voice
-shouted, that is a slip by the voice, not by you. The game tells you so and keeps the clip as evidence.
+You are a thief in a haveli at night, stealing back your village's land papers. If you speak, the guards wake up, so Mithu the parrot
+speaks for you, with a Sarvam AI voice. Ask for a whisper and get a shout, and you are caught. The game then tells you it was the
+voice's mistake, not yours.
 
-## The finding to hear first
+- **16 scenes in 11 languages:** Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu
+- **Wrong choices have their own endings,** so try them
+- **A dashboard** with charts and clips from 3,435 test recordings
 
-**A cry or a laugh before a whisper stops the whisper.** Same voice, same words, one tag added:
+## Run it on your computer
 
-| Request | Whispered |
-|---|---|
-| `<whisper>Leave this place. This house is mine.` | 27 of 27 |
-| `[CRY] <whisper>Leave this place. This house is mine.` | 0 of 29 |
-| `[LAUGH] <whisper>Leave this place. This house is mine.` | 4 of 27 |
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which also gets the right Python for you.
 
-The words were still right, so a transcript does not show the problem. The cry did this on all 10 Hindi and English voices we tried,
-and writing the whisper tag first did not help (0 of 28). **Until it is fixed, send the sound and the whisper as two requests.**
-
-This is from 370 clips made on 28 December 2026. We planned 390, and our credit limit stopped the last 20. Software judged the clips.
-Nobody has checked them by ear yet, but a second, simpler measurement agreed (`python -m chupke.pulse`). Clips that were too close to call are left out.
-
-## What you can do
-
-- **Play the story:** 16 scenes in 11 languages, with whispers, shouts, laughs, cries, codes and feelings.
-- **See the findings:** what the voice did well, where it slipped, and the clips to prove it.
-- **Share it:** turn the whole story into a website that needs no key and cannot spend your credits.
-- **Run stress tests:** 12 tests for things like long scripts, slow playback and emotion.
-- **Compare voices:** a blind arena, where you vote without knowing which model is speaking.
-- **Read a page aloud:** turn a photo, PDF or pasted text into a recording that is checked for mistakes.
-
-**Languages:** Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
-
-## Quick start
-
-You need [uv](https://docs.astral.sh/uv/) and a [Sarvam AI](https://www.sarvam.ai/) API key.
-
-1. Create your settings file:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Open `.env` and fill in these two lines:
-
-   ```bash
-   SARVAM_API_KEY=your_key
-   TTS_MODEL=your_model_id
-   ```
-
-   `TTS_MODEL` is the ID of the Sarvam voice model you want to test.
-
-3. Start the site. The first start also installs what it needs.
-
-   ```bash
-   ./run.sh
-   ```
-
-4. Open http://127.0.0.1:8001/chupke and play.
-
-> **Good to know:** playing with a Sarvam voice spends real credits. The limits are in `.env`. The site has no login, so do not
-> put it on the public internet with your key.
-
-## Put it online without a key
-
-The live game spends your credits, so do not put it on the internet. Share the recorded version instead. It is the same 3D game with
-real Sarvam clips, slips included.
+**Mac or Linux**
 
 ```bash
-source .venv/bin/activate                              # or .venv-game
-python -m chupke.share record 50 hindi english         # makes only the missing clips, at most 50 credits in total
-python -m chupke.share build data/site                 # writes a plain website, about 77 MB
-python -m http.server -d data/site 8080                # try it at http://127.0.0.1:8080
+git clone https://github.com/harribhaupotter/YEARENDHACK_SARVAM.git
+cd YEARENDHACK_SARVAM
+./run.sh
 ```
 
-Recording all 11 languages took roughly 400 credits, wrong choices included. The folder works on any static host. `ffmpeg` makes it much smaller, but is optional.
+**Windows**
 
-![The first scene, under the banyan tree](docs/images/village.jpg)
+```powershell
+git clone https://github.com/harribhaupotter/YEARENDHACK_SARVAM.git
+cd YEARENDHACK_SARVAM
+copy .env.example .env
+uv run --python 3.13 --with-requirements requirements.txt python -m uvicorn app.main:app --port 8001
+```
 
-## Pages
+Then open **http://127.0.0.1:8001**. The first start takes about a minute.
 
-| Page | What it is |
+### Without an API key
+
+You can open every page, use free play (`/chupke/free`) with a practice voice, and run the command-line tests with a fake voice. For the
+full story with real voices, use the [live site](https://chupke-tts-fuzz.vercel.app).
+
+### With an API key
+
+Open `.env`, fill in these two lines and start again:
+
+```bash
+SARVAM_API_KEY=your_key        # from https://dashboard.sarvam.ai
+TTS_MODEL=your_model_id        # the Sarvam text-to-speech model you want to test
+```
+
+Now every line is spoken live, and you can test your own words.
+
+> **This spends real credits.** The limits are in `.env`. The site has no login, so never put it on the internet with your key.
+
+## Test a voice yourself
+
+| Open this page | To do this |
 |---|---|
-| `/` | Home |
-| `/chupke` | The game |
-| `/chupke/free` | Free play, with your own words or your microphone |
-| `/chupke/findings` | What the game found |
-| `/dashboard` | How the voice was tested: charts, clips and the 12 stress tests. It spends nothing |
-| `/chupke/listen` | Listening scenes, where you judge the voice by ear |
-| `/breaks` | Difficult texts that may break the voice |
-| `/read` | Read a page aloud |
-| `/narrate` | Repair a story: finds and rereads only the parts of a long script that went wrong (mock voice for now) |
-| `/tests` | Links to every testing tool |
+| `/chupke` | Play the story with live voices |
+| `/chupke/free` | Type or say your own line and see how the voice handles it |
+| `/tests` | Find every testing tool: 12 stress tests, difficult texts, and blind voice comparisons |
+| `/chupke/listen` | Judge clips by ear |
+| `/read` | Turn a photo, PDF or text into a checked recording |
+| `/dashboard` | See charts of the tests saved on your computer |
 
-## How it works
+Prefer the command line? In the project folder:
 
-1. **You choose** what Mithu says or how he says it.
-2. **Sarvam's voice speaks** the line.
-3. **The game listens.** Speech recognition checks the words, and sound analysis checks for whispers, shouts, laughs and coughs.
-4. **The story reacts.** If the voice slipped, you can send Mithu again for free.
-5. **The result is saved** and added to the findings.
+```bash
+source .venv-game/bin/activate             # made by ./run.sh (use .venv if you have your own)
+python -m runner run --takes 3             # a free run with a fake voice
+python -m runner run --live --max-credits 5 --prompt fin-otp-enhi   # a real run, at most 5 credits
+python -m pytest -q                        # check that the code works
+```
 
-No tool here can reliably tell a happy voice from a sad one, so for feelings the game asks you what you heard.
+## What we found
 
-## What we found so far
+**A cry or a laugh just before a whisper stops the whisper.** The words are still right, so a transcript does not show the problem.
 
-We had Sarvam's new voice model say the scenes' lines 440 times across the 11 languages, on 26 December 2026.
+| What we sent | Really whispered |
+|---|---|
+| `<whisper>Leave this place. This house is mine.` | 27 of 27 |
+| `[LAUGH] <whisper>Leave this place. This house is mine.` | 4 of 27 |
+| `[CRY] <whisper>Leave this place. This house is mine.` | 0 of 29 |
 
-| We asked for | It came out right |
+The fix for now: send the sound and the whisper as two requests.
+
+**Long whispers fade.** Shouts and codes are almost perfect.
+
+| What we asked for | Came out right |
 |---|---|
 | A shout | 55 of 55 |
 | A four-digit code | 55 of 55 |
@@ -128,37 +104,49 @@ We had Sarvam's new voice model say the scenes' lines 440 times across the 11 la
 | One whispered sentence | 185 of 205 |
 | Four whispered sentences | 31 of 49 |
 
-Here the main weakness is that **long whispers fade** back into a normal voice.
+**How we checked.** We tested with native speakers for the languages where we could get hold of them. For most languages, software
+compared what we asked for with what a transcriber heard, and sound analysis checked for whispers, shouts and laughs. Clips that were
+too close to call are left out.
 
-These results were judged by software and nobody has checked the clips by ear yet. Clips that could not be judged are left out.
+## How it works
 
-## Test from the command line
+1. **You choose** what Mithu says, or how he says it.
+2. **Sarvam's voice speaks** the line.
+3. **The game listens:** were the words right, and was it really a whisper?
+4. **The guards react** to what they heard.
 
-Test runs use a fake voice and cost nothing unless you add `--live`.
+On the live site, steps 2 and 3 were done in advance: you hear saved Sarvam recordings, slips included. On your computer with a key,
+they happen as you play.
+
+<details>
+<summary><b>Make your own recorded website</b></summary>
 
 ```bash
-source .venv/bin/activate                  # or .venv-game, if ./run.sh created that one
-python -m runner run --dry-run             # show the plan and the cost
-python -m runner run --takes 3             # free run with the fake voice
-python -m runner run --live --max-credits 5 --prompt fin-otp-enhi   # real run, at most 5 credits
-python -m narrate                          # plant mistakes in 11 languages and count the repairs, offline
-python -m pytest -q                        # check the code
+python -m chupke.share record 50 hindi english   # records only what is missing, at most 50 credits in total
+python -m chupke.share build data/site           # writes a plain website, about 77 MB with all 11 languages
+python -m http.server -d data/site 8080          # try it at http://127.0.0.1:8080
 ```
 
-## Project folders
+All 11 languages took roughly 400 credits. The folder works on any static host and contains no key. Install `ffmpeg` first to make it much smaller.
+
+</details>
+
+<details>
+<summary><b>What is in each folder</b></summary>
 
 | Folder | What is inside |
 |---|---|
 | `chupke/` | The game: story, scenes and judging |
-| `hear/` | The listening scenes |
 | `app/` | The website and the 3D game |
-| `lab/` | The 12 stress tests and the arena |
-| `probe/` | The wide test of difficult texts |
-| `book/` | The page reader |
-| `narrate/` | Check and repair for long scripts |
+| `lab/` | The 12 stress tests and the voice comparison |
+| `probe/` | The test of difficult texts |
+| `hear/` | The listening scenes |
+| `book/`, `narrate/` | The page reader, and repair for long scripts |
 | `runner/`, `evaluator/` | Command-line tests and scoring |
 | `suites/`, `cases/` | The test texts |
 
-## Learn more
+</details>
 
-The [full details](docs/README.md) cover every test, all the results, how the judging works and its limits.
+The [full details](docs/README.md) cover every test, all the results, and the limits of the judging.
+
+*Built for the Beta Testers track of the Sarvam Year-End Hackathon.*

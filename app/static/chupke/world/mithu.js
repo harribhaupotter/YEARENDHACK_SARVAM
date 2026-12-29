@@ -51,12 +51,12 @@ export class Mithu {
     this.side = 0; this.shoulder(w.thief); let sx = to.x, sy = to.y, sz = to.z; this.side = side;
     if (L.decoy) { // first out to the far corner, to call the guard away
       const [fx, fy, fz] = L.decoy, k = ease(line.f / (L.delay * 0.62));
-      if (u <= 0.02 || line.f < L.delay) { to.set(mix(sx, fx, k), mix(sy, fy, k) + Math.sin(k * Math.PI) * 0.12, mix(sz, fz, k)); return k < 0.95 ? -Math.PI / 2 + 0.7 : 0.75; }
+      if (u <= 0.02 || line.f < L.delay) { to.set(mix(sx, fx, k), mix(sy, fy, k) + Math.sin(k * Math.PI) * Math.min(1.1, Math.abs(fx - sx) * 0.15), mix(sz, fz, k)); return k < 0.95 ? Math.sign(fx - sx) * (Math.PI / 2 - 0.7) : fx > sx ? -0.6 : 0.75; }
       [sx, sy, sz] = L.decoy;
     }
     const all = Math.abs(ex - sx) || 1, a = u * all, up = ease(a / Math.min(1.1, all * 0.35)) * ease((all - a) / Math.min(1.1, all * 0.35)), k = ease(u);
     to.set(mix(sx, ex, u), mix(mix(sy, ey, k), Math.max(L.height || 2.02, 0), up), mix(mix(sz, ez, k), -0.15, up * 0.8));
-    return Math.PI / 2 - 0.3;
+    return (ex < sx ? -1 : 1) * (Math.PI / 2 - 0.3);
   }
 
   update(w, dt, calm) {

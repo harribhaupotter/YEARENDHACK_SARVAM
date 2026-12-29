@@ -65,7 +65,7 @@ function start() {
   const go = listening ? button(W().only, () => ear(null, null), 'go') : button(L.ui.play, play, 'go');
   panel(el('div', { className: 'start' }, el('div', { className: 'about' }, text('line', L.intro), how, row(go, el('button', { type: 'button', className: 'ghost mine', onclick: switcher }, globe(), L.name), voiceSwitch())),
     el('section', { className: 'side' }, el('h2', { textContent: L.ui.pick }), tongues((k) => { choose_tongue(k); start(); $('.tongues [aria-pressed=true]').focus({ preventScroll: true }); }), heard())),
-    !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear the voices.'));
+    !S.live && el('p', { className: 'note' }, 'The live voices need SARVAM_API_KEY and TTS_MODEL in .env, and a restart. Without a key, ', el('a', { href: 'https://chupke-tts-fuzz.vercel.app/play.html', textContent: 'play the recorded story' }), '.'));
 }
 
 function open(i) {

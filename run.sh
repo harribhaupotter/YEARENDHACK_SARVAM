@@ -15,4 +15,10 @@ if ! ready $env; then
     uv pip install -p $env -r requirements.txt
   fi
 fi
-exec $env/bin/python -m uvicorn app.main:app --port "${1:-8001}"
+if [ ! -f .env ]; then
+  cp .env.example .env
+  echo "Made a settings file, .env. Add your SARVAM_API_KEY and TTS_MODEL there to hear live voices."
+fi
+port="${1:-8001}"
+echo "Open http://127.0.0.1:$port in your browser. Press Ctrl+C to stop."
+exec $env/bin/python -m uvicorn app.main:app --port "$port"

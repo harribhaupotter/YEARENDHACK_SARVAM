@@ -10,7 +10,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const face = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 
 /** Puts c at share v of the way along a list of floor points, facing along it. */
-function walk(c, pts, v) {
+export function walk(c, pts, v) {
   const len = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), all = len.reduce((a, b) => a + b, 0) || 1;
   let d = clamp(v) * all, i = 0;
   while (i < len.length - 1 && d > len[i]) d -= len[i++];
@@ -54,20 +54,21 @@ export const STAGES = {
     eye: (w) => w.L.focus,
   },
 
-  // Mithu shouts from his ring. While the guards look at him, the two of them run. w.dash: { u: how far, on: running }.
+  // Mithu shouts from his ring. While the guards look at him, the two of them run. Between shouts they duck behind the bushes. w.dash: { u: how far, on: running }.
   crossing: {
     cues: [], closeup: [2, 2], seconds: { success: 3.4, caught: 2.4, retry: 2 },
     act(w) {
       const { u, on } = w.dash, [a, b] = w.L.path;
-      for (const [c, back] of [[w.partner, 0], [w.thief, 0.95]]) { c.group.position.x = mix(a, b, u) - back; c.group.position.z = w.L.partner[1] + (back ? 0.3 : 0); c.heading = on ? RIGHT : RIGHT - 0.5; c.pose = on ? 'stand' : 'crouch'; }
+      for (const [c, back] of [[w.partner, 0], [w.thief, 0.95]]) { c.group.position.x = mix(a, b, u) - back; c.group.position.z = w.L.partner[1] + (back ? 0.2 : 0); c.heading = on ? RIGHT : RIGHT - 0.5; c.pose = on ? 'stand' : 'crouch'; }
     },
     guard(w, g) {
       const { c } = g, loud = w.line?.state === 'shout'; c.lift = loud ? 0.15 : 0; c.pose = 'guard';
-      c.heading = w.ending?.outcome === 'success' || !w.line ? g.spec.h : face(c.group.position, loud ? w.mithu.pos : w.partner.group.position); g.mood.set(loud ? 'bang' : null);
+      const hunt = w.ending?.outcome === 'caught'; // between shouts he looks over the courtyard, and only finds them if they move
+      c.heading = loud ? face(c.group.position, w.mithu.pos) : hunt ? face(c.group.position, w.partner.group.position) : g.spec.h + (w.line ? 0.4 * Math.sin(w.time * 1.1 + g.spec.x) : 0); g.mood.set(loud ? 'bang' : null);
       if (w.ending?.outcome === 'success') { g.x0 ??= c.group.position.x; c.heading = -RIGHT; c.group.position.x = mix(g.x0, g.x0 - 9, clamp((w.endAt - 0.05) / 0.7)); c.group.visible = c.staff.visible = w.endAt < 0.7; } else g.x0 = undefined;
     },
     end(w, u, outcome, from) {
-      if (outcome === 'success') { w.swing(ease(u / 0.15)); leave(w, w.partner, from[1], [], (u - 0.08) / 0.5); leave(w, w.thief, from[0], [], (u - 0.15) / 0.6); return; }
+      if (outcome === 'success') { w.swing(ease((u - 0.3) / 0.15)); w.partner.pose = w.thief.pose = u < 0.34 ? 'crouch' : 'stand'; leave(w, w.partner, from[1], [[3.9, 0.5]], (u - 0.34) / 0.5); leave(w, w.thief, from[0], [[3.9, 0.7]], (u - 0.42) / 0.58); return; } // once the guards are gone
       w.thief.pose = w.partner.pose = outcome === 'caught' ? (u < 0.5 ? 'startled' : 'caught') : 'crouch';
     },
     eye: (w) => mix(w.L.focus, w.partner.group.position.x, 0.6),
@@ -80,7 +81,7 @@ export const STAGES = {
       const T = w.thief, P = w.partner, [px, pz, ph] = w.L.partner, went = w.since('go');
       T.pose = w.isActing ? 'chat' : 'work';
       T.heading = face(T.group.position, w.guards[0].c.group.position) - 0.4;
-      if (went < Infinity) { walk(P, [[px, pz], [1.1, -1.75], w.L.wait], went / 1.35); P.pose = 'crouch'; if (went > 1.35) P.heading = -0.7; }
+      if (went < Infinity) { walk(P, [[px, pz], w.L.wait], went / 1.35); P.pose = 'crouch'; if (went > 1.35) P.heading = -0.7; }
       else { P.pose = 'crouch'; P.heading = ph; P.group.position.x = px - (w.calm ? 0 : 0.07 * (1 + Math.sin(w.time * 0.9))); }
     },
     guard(w, g) {
@@ -96,7 +97,7 @@ export const STAGES = {
       const T = w.thief, P = w.partner, [px, pz, ph] = w.L.partner;
       if (outcome === 'success') {
         w.swing(ease(u / 0.1) * (1 - ease((u - 0.97) / 0.03) * 0));
-        const mine = from[1].x > 1.5; P.pose = 'crouch'; leave(w, P, from[1], mine ? [] : [[1.1, -1.75]], (u - 0.04) / (mine ? 0.24 : 0.34));
+        const mine = from[1].x > 2; P.pose = 'crouch'; leave(w, P, from[1], [], (u - 0.04) / (mine ? 0.24 : 0.34));
         if (u < 0.32) { T.pose = u > 0.07 && u < 0.27 ? 'bow' : 'stand'; T.heading = face(T.group.position, w.guards[0].c.group.position) - 0.35; T.group.position.copy(from[0]); }
         else { T.pose = 'stand'; leave(w, T, from[0], [[-1.2, 1.15], [0.6, 1.0], [2.4, -0.7]], (u - 0.32) / 0.68); }
         return;
@@ -186,7 +187,7 @@ export const STAGES = {
       w.swing(ease((u - 0.42) / 0.1));
       if (u < 0.46) { for (const [q, p] of [[T, from[0]], [P, from[1]]]) { q.group.position.copy(p); q.heading = 0.5; q.pose = u > 0.2 ? 'celebrate' : 'crouch'; } return; }
       T.pose = P.pose = 'crouch';
-      leave(w, P, from[1], [[2.5, -1.6]], (u - 0.46) / 0.46); leave(w, T, from[0], [[-1.3, -1.55], [2.5, -1.6]], (u - 0.5) / 0.5);
+      leave(w, P, from[1], [[-2.3, -0.75], [2.5, -1.4]], (u - 0.46) / 0.46); leave(w, T, from[0], [[-2.3, -0.75], [2.5, -1.4]], (u - 0.5) / 0.5);
     },
     eye: (w) => w.L.focus,
   },
