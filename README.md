@@ -82,12 +82,12 @@ real Sarvam clips, slips included.
 
 ```bash
 source .venv/bin/activate                              # or .venv-game
-python -m chupke.share record 50 hindi english         # makes missing clips, at most 50 credits in total
-python -m chupke.share build data/site                 # writes a plain website, about 20 MB
+python -m chupke.share record 50 hindi english         # makes only the missing clips, at most 50 credits in total
+python -m chupke.share build data/site                 # writes a plain website, about 77 MB
 python -m http.server -d data/site 8080                # try it at http://127.0.0.1:8080
 ```
 
-Recording Hindi and English took about 40 credits. The folder works on any static host. `ffmpeg` makes it much smaller, but is optional.
+Recording all 11 languages took roughly 400 credits, wrong choices included. The folder works on any static host. `ffmpeg` makes it much smaller, but is optional.
 
 ![The first scene, under the banyan tree](docs/images/village.jpg)
 
@@ -99,6 +99,7 @@ Recording Hindi and English took about 40 credits. The folder works on any stati
 | `/chupke` | The game |
 | `/chupke/free` | Free play, with your own words or your microphone |
 | `/chupke/findings` | What the game found |
+| `/dashboard` | How the voice was tested: charts, clips and the 12 stress tests. It spends nothing |
 | `/chupke/listen` | Listening scenes, where you judge the voice by ear |
 | `/breaks` | Difficult texts that may break the voice |
 | `/read` | Read a page aloud |

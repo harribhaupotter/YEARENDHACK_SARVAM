@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter((k) => k != null && k !== false)); return e; };
 let S, L, H, lang = localStorage.getItem('chupke-tongue') || 'hindi', at = -1, world, code, tries, sound, mithu, run = 0; // run: a new number stops whatever was playing
-const won = new Set(), night = [], first = new Map(); // night: every line sent in this game. first: was the first try in a scene right?
+const won = new Set(), tried = new Map(), night = [], first = new Map(); // night: every line sent in this game. first: was the first try in a scene right?
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), mixed = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 
 async function api(path, body, root = '/api/chupke') {
@@ -21,7 +21,7 @@ const scene = () => L.scenes[at], mark = (good) => { if (!first.has(at)) first.s
 
 function speak(k) {
   lang = S.languages[k] ? k : Object.keys(S.languages)[0]; L = S.languages[lang];
-  document.documentElement.lang = L.code; $('#tongue').textContent = L.name;
+  document.documentElement.lang = L.code; $('#tongue').replaceChildren(globe(), L.name); $('#tongue').setAttribute('aria-label', `${L.name}. ${L.ui.pick}`);
 }
 
 function steps() {
@@ -35,15 +35,37 @@ function steps() {
 
 function stage() { const s = L.scenes[Math.max(0, at)]; world?.setLevel(s.id); if (s.limit) world?.setPatrol(s.limit); }
 
-// The first screen: a language and the story in that language.
+// ---- the language list: on the first screen, and behind the button at the top ----
+const icon = (d) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<path d="${d}"/>`; return e; };
+const globe = () => icon('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18');
+// Only on the recorded website: how much of a language can be heard. Small bars on the card, one sentence for the chosen one.
+const VOICED = { all: [3, 'Every voice is recorded.'], most: [2, 'Most voices are recorded. The rest is text.'], mithu: [1, 'Mithu speaks. The other characters are text for now.'], some: [0, 'Mostly text for now. A few of Mithu’s lines are recorded.'] };
+const heard = () => VOICED[L.voiced] && text('note heard', VOICED[L.voiced][1]);
+function tongues(done) {
+  const list = el('div', { className: 'tongues', role: 'group' }, ...Object.entries(S.languages).map(([k, x]) => {
+    const b = el('button', { type: 'button', onclick: () => done(k) }, el('b', { textContent: x.name, lang: x.code }), el('small', { textContent: x.english }));
+    if (VOICED[x.voiced]) { b.title = VOICED[x.voiced][1]; b.append(el('i', { className: `bars b${VOICED[x.voiced][0]}` }, el('i'), el('i'), el('i'))); }
+    b.setAttribute('aria-pressed', k === lang); return b;
+  })); list.setAttribute('aria-label', L.ui.pick); return list;
+}
+function choose_tongue(k) { speak(k); localStorage.setItem('chupke-tongue', k); }
+/** In the middle of the story, a new language keeps your place. */
+function switcher() {
+  const d = el('dialog', { id: 'pick' }, el('h2', { textContent: L.ui.pick }), tongues(async (k) => {
+    d.close(); if (k === lang) return; choose_tongue(k); if (at < 0) return start(); const i = at; stop(); mithu = (await api(`/voice/${lang}`).catch(() => ({}))).voice; if (i >= 0 && at === i) open(i);
+  }), heard());
+  d.onclick = (e) => { if (e.target === d) d.close(); }; d.onclose = () => d.remove(); document.body.append(d); d.showModal(); d.querySelector('[aria-pressed=true]')?.focus();
+}
+
+// The first screen: the story, how to play, and a language.
 function start() {
   stop(); at = -1; steps(); stage();
-  const langs = el('div', { id: 'langs' }, ...Object.entries(S.languages).map(([k, x]) => {
-    const b = button(x.name, () => { speak(k); localStorage.setItem('chupke-tongue', k); start(); $('#langs [aria-pressed=true]').focus(); }); b.lang = x.code; b.setAttribute('aria-pressed', k === lang); return b;
-  }));
-  const play = async () => { won.clear(); first.clear(); night.length = 0; mithu = (await api(`/voice/${lang}`).catch(() => ({}))).voice; open(0); };
-  panel(text('line', L.intro), langs, row(button(L.ui.play, play, 'go'), voiceSwitch()), !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear the voices.'), S.recorded && text('note', 'Every voice here was recorded from Sarvam’s models, mistakes included. If Mithu slips, that really happened. Turn your sound on.'));
-  if (listening) $('#panel .go').replaceWith(button(W().only, () => ear(null, null), 'go'));
+  const play = async () => { won.clear(); first.clear(); tried.clear(); night.length = 0; mithu = (await api(`/voice/${lang}`).catch(() => ({}))).voice; open(0); };
+  const how = el('section', {}, el('h2', { textContent: L.ui.how }), el('ol', { className: 'how' }, ...[L.ui.how1, L.ui.how2, L.ui.how3].map((t) => el('li', { textContent: t }))), text('dare', L.ui.dare));
+  const go = listening ? button(W().only, () => ear(null, null), 'go') : button(L.ui.play, play, 'go');
+  panel(el('div', { className: 'start' }, el('div', { className: 'about' }, text('line', L.intro), how, row(go, el('button', { type: 'button', className: 'ghost mine', onclick: switcher }, globe(), L.name), voiceSwitch())),
+    el('section', { className: 'side' }, el('h2', { textContent: L.ui.pick }), tongues((k) => { choose_tongue(k); start(); $('.tongues [aria-pressed=true]').focus({ preventScroll: true }); }), heard())),
+    !S.live && text('note', 'Add SARVAM_API_KEY to .env and restart to hear the voices.'));
 }
 
 function open(i) {
@@ -58,7 +80,7 @@ let voices = localStorage.getItem('chupke-voices') !== 'off', broken = 0, queue 
 const clips = new Map();
 const lineUrl = (id, part, n) => `/api/chupke/say/${lang}/${id}/${part}/${n}?mithu=${mithu || ''}`;
 function clip(url) {
-  if (!clips.has(url)) clips.set(url, broken > 2 || !S.live ? Promise.resolve(null) : fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => { broken = 0; return URL.createObjectURL(b); }).catch(() => { broken++; return null; }));
+  if (!clips.has(url)) clips.set(url, broken > 2 || !S.live ? Promise.resolve(null) : fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => { broken = 0; return URL.createObjectURL(b); }).catch(() => { if (!S.recorded) broken++; return null; })); // on the recorded website a gap says nothing about the next line
   return clips.get(url);
 }
 /** Gets the next lines ready, one at a time. */
@@ -91,7 +113,7 @@ function converse(part, only, then) {
 }
 
 // ---- what the player does ----
-const KINDS = { ways: choose, feel: choose, words: pick, dial: () => send(scene().choices[0]), order: arrange, moment: () => send(scene().choices[0]), direct };
+const KINDS = { ways: choose, feel: choose, words: pick, dial: choose, order: arrange, moment: () => send(scene().choices[0]), direct };
 function challenge() { stop(); stage(); KINDS[scene().kind](); }
 
 const fill = (t) => t.replace('{code}', [...code].join(' '));
@@ -109,16 +131,42 @@ function card(c) {
   return out;
 }
 
+// A choice that was already tried keeps a mark, so it is easy to see what is left to find out.
+const seenIn = () => { const id = scene().id; if (!tried.has(id)) tried.set(id, new Map()); return tried.get(id); };
+function option(key, go, ...kids) {
+  const was = seenIn().get(key), b = el('button', { type: 'button', onclick: go }, ...kids, was && el('span', { className: `was ${was}`, textContent: was === 'good' ? '✓' : '✗' }));
+  return b;
+}
 function choose() {
-  const s = scene(), list = el('div', { className: 'choices', role: 'group' }, ...mixed(s.choices).map((c) => el('button', { type: 'button', onclick: () => send(c) }, ...card(c)))); list.setAttribute('aria-label', L.ui.ask);
-  panel(goal(s), list);
+  const s = scene(), secret = s.kind === 'dial', list = el('div', { className: 'choices', role: 'group' }, ...mixed(s.choices).map((c) => option(`way${c.id}`, () => send(c), ...card(secret ? { ...c, steps: c.steps.map((x) => ({ ...x, text: x.text?.replace('{code}', '• • • •') })) } : c)))); list.setAttribute('aria-label', L.ui.ask);
+  panel(goal(s), (secret || s.kind === 'words') && text('ask', L.ui.ask), list);
 }
 
-// The words are the choice. Only the right ones are worth a clip.
+// First the words, and then, where it matters, how he says them. Wrong words are spoken too, so you can hear what they do.
 function pick() {
-  const s = scene(), right = s.choices[0].steps.map((x) => x.text).join(' ');
-  const no = (k) => () => { mark(false); converse('wrong', k, challenge); };
-  panel(goal(s), el('div', { className: 'choices', role: 'group' }, ...mixed([[right, () => send(s.choices[0])], ...s.others.map((t, k) => [t, no(k)])]).map(([t, go]) => el('button', { type: 'button', onclick: go }, el('span', { className: 'words', textContent: t })))));
+  const s = scene(), right = s.choices[0].steps.map((x) => x.text).join(' '), go = () => (s.choices.length > 1 ? choose() : send(s.choices[0]));
+  panel(goal(s), el('div', { className: 'choices', role: 'group' }, ...mixed([['way0', right, go], ...s.others.map((t, k) => [`words${k}`, t, () => misspoken(t, k)])]).map(([key, t, on]) => option(key, on, el('span', { className: 'words', textContent: t })))));
+}
+
+/** Mithu says the wrong words, somebody answers, and you see what you chose and what came of it. */
+async function misspoken(t, k) {
+  stop(); stage(); mark(false); seenIn().set(`words${k}`, 'bad');
+  const mine = run, s = scene(); world?.talk?.('mithu'); panel(text('who mithu', person('mithu')), el('p', { className: 'said' }, t));
+  await say(voices && await clip(lineUrl(s.id, 'others', k)), mine, t);
+  if (mine !== run) return; world?.talk?.(null);
+  converse('wrong', k, () => outcome([el('span', { className: 'words', textContent: t })], s.wrong[k]));
+}
+/** Plays one line to its end. Without a recording it stays on the screen long enough to read. */
+function say(url, mine, t) {
+  if (!url) return wait(Math.min(5200, 1300 + t.length * 45));
+  return new Promise((done) => { const a = sound = new Audio(url); a.onended = () => setTimeout(done, 300); a.onerror = a.onpause = () => { if (mine !== run || a.error) done(); }; a.play().catch(() => wait(1800).then(done)); setTimeout(() => { if (!a.currentTime && !a.ended) done(); }, 9000); }); // a line that never arrives does not stop the story
+}
+
+/** After a wrong choice: what you chose, what happened, and a way back. r: the clip, when there is one. */
+function outcome(chosen, answer, r) {
+  stage();
+  panel(r?.outcome === 'caught' && text('verdict caught', L.ui.caught), el('div', { className: 'cause' }, el('div', {}, el('h2', {}, el('span', { className: 'cross', textContent: '✗ ' }), L.ui.yours), ...chosen), answer && el('div', {}, el('h2', { textContent: answer.who === 'n' ? scene().place : person(answer.who) }), el('p', { textContent: answer.text }))),
+    row(button(L.ui.choose, challenge, 'go'), won.has(scene().id) && button(L.ui.next, onward), r && !r.unsaid && hearAgain(r)));
 }
 
 // Four sentences, in the order they are tapped. Tapping one again takes it back.
@@ -127,9 +175,27 @@ function arrange() {
   const list = el('div', { className: 'order', role: 'group' }, ...mixed(right).map((t) => {
     const b = el('button', { type: 'button', onclick: () => { const i = picked.indexOf(t); if (i < 0) picked.push(t); else picked.splice(i, 1); draw(); } }, el('i'), el('span', { textContent: t })); b.t = t; return b;
   }));
-  const ok = button(L.ui.next, () => { if (picked.every((t, i) => t === right[i])) send(s.choices[0]); else { mark(false); converse('wrong', 0, challenge); } }, 'go');
+  const ok = button(L.ui.next, () => { if (picked.every((t, i) => t === right[i])) send(s.choices[0]); else muddled([...picked], right); }, 'go');
   const draw = () => { for (const b of list.children) { const i = picked.indexOf(b.t); b.firstChild.textContent = i < 0 ? '' : i + 1; b.setAttribute('aria-pressed', i >= 0); } ok.disabled = picked.length < right.length; };
   draw(); panel(goal(s), list, row(ok));
+}
+
+/** The story in the wrong order. The recorded website has every sentence, so it can be heard that way; the live game would have to pay for it. */
+async function muddled(picked, right) {
+  stop(); mark(false); const mine = run, s = scene(), line = el('p', { className: 'said' }, ...picked.flatMap((t) => [el('span', { textContent: t }), ' ']));
+  if (S.recorded) {
+    panel(line);
+    const r = await api('/play', { lang, level: s.id, choice: 0, peek: true }).catch(() => null); if (mine !== run) return;
+    if (r && !r.unsaid) {
+      const a = sound = new Audio(file(`/api/chupke/turn/${r.id}/audio`)); await loaded(a).catch(() => {});
+      for (const [i, t] of picked.entries()) {
+        if (mine !== run) return; const p = r.parts[right.indexOf(t)], span = line.children[i]; span.className = 'normal'; span.setAttribute('data-on', '');
+        a.currentTime = Math.max(0, p.start - 0.05); try { await a.play(); } catch { break; } while (mine === run && !a.ended && a.currentTime < p.end + 0.1) await wait(40); a.pause(); span.removeAttribute('data-on');
+      }
+    }
+    if (mine !== run) return;
+  }
+  converse('wrong', 0, () => outcome([el('ol', {}, ...picked.map((t) => el('li', { textContent: t })))], s.wrong[0]));
 }
 
 // The last scene: the player directs every sentence, and may put a laugh in front.
@@ -157,16 +223,20 @@ async function send(c, ways) {
     if (mine !== run) return;
     world?.thinking(false);
     if (r.outcome === 'edit') throw new Error(r.tips.join(' '));
-    if (!night.some((x) => x.id === r.id)) night.push({ id: r.id, scene: at, choice: c, right: c.id === 0 || r.fault !== 'you' && s.kind !== 'feel' });
-    if (s.kind === 'dial') { await listen(r, mine, again); return; }
+    if (!r.unsaid && !night.some((x) => x.id === r.id)) night.push({ id: r.id, scene: at, choice: c, right: c.id === 0 || r.fault !== 'you' && s.kind !== 'feel' });
+    const wrong = r.outcome === 'caught' || s.kind === 'feel' && c.id > 0, key = `way${c.id}`;
+    if (s.kind === 'dial' && !wrong) { seenIn().set(key, 'good'); await listen(r, mine, again); return; }
     if (s.kind === 'moment') { ready(r, mine, again); return; }
-    await play(r, mine);
+    await play(r, mine, s.kind === 'dial' && !r.unsaid ? { head: goal(s) } : {});
     if (mine !== run) return;
-    if (s.kind === 'feel') { await feel(r); if (mine !== run) return; }
+    if (s.kind === 'feel' && !r.unsaid) { await feel(r); if (mine !== run) return; } // a line nobody can hear has no feeling to judge
     const good = r.outcome === 'success' || r.fault === 'nobody'; // when the judges are not sure, the player gets the benefit of the doubt
-    if (s.kind === 'feel' && c.id) { mark(false); tries++; converse('wrong', c.id - 1, challenge); }
-    else if (good) { if (s.kind !== 'direct') mark(true); success(); }
-    else if (r.outcome === 'caught') { mark(false); tries++; panel(text('verdict caught', L.ui.caught)); await world?.finish('caught'); if (mine === run) { stage(); converse('wrong', Math.max(0, c.id - 1), challenge); } }
+    if (wrong) {
+      mark(false); tries++; seenIn().set(key, 'bad');
+      if (r.outcome === 'caught') { panel(text('verdict caught', L.ui.caught)); await world?.finish('caught'); if (mine !== run) return; stage(); }
+      const k = c.id - 1, answer = ['ways', 'feel'].includes(s.kind) ? s.wrong[k] : null, end = () => outcome(card(s.kind === 'dial' ? { ...c, steps: c.steps.map((x) => ({ ...x, text: null })) } : c), answer, r);
+      if (answer) converse('wrong', k, end); else end();
+    } else if (good) { if (s.id !== 'sunrise') mark(true); seenIn().set(key, 'good'); success(); }
     else { mark(true); slipped(r, again); }
   } catch (e) {
     if (mine !== run) return;
@@ -181,7 +251,9 @@ function stop() { run++; sound?.pause(); sound = null; world?.thinking(false); }
 async function success() {
   const mine = run; won.add(scene().id); steps(); panel(text('verdict won', L.ui.won));
   await (world?.finish('success') ?? wait(900));
-  if (mine === run) onward();
+  if (mine !== run) return;
+  const s = scene(), left = s.id !== 'sunrise' && s.kind !== 'moment' && s.kind !== 'order' && s.choices.length + (s.kind === 'words' ? s.others.length : 0) > seenIn().size;
+  if (left) { stage(); panel(text('verdict won', L.ui.won), row(button(L.ui.next, onward, 'go'), button(L.ui.more, challenge))); } else onward();
 }
 function onward() { stop(); converse('after', null, () => (at < L.scenes.length - 1 ? open(at + 1) : end())); }
 
@@ -190,7 +262,7 @@ async function slipped(r, again) {
   const mine = run; panel(text('verdict slipped', L.ui.slipped)); await world?.finish('retry'); if (mine !== run) return;
   panel(text('verdict slipped', L.ui.slipped), row(button(L.ui.again, again, 'go'), button(L.ui.next, onward), hearAgain(r)));
 }
-const hearAgain = (r) => r.parts.length > 0 && button(L.ui.hear, () => { sound?.pause(); play(r, run, { replay: true }).catch(() => {}); });
+const hearAgain = (r) => !r.unsaid && r.parts.length > 0 && button(L.ui.hear, () => { sound?.pause(); play(r, run, { replay: true }).catch(() => {}); });
 
 // How did he sound? Asked before anything else is said about it, because the first answer is worth the most.
 const feel = (r) => new Promise((done) => {
@@ -204,7 +276,7 @@ async function listen(r, mine, again) {
   const hear = async () => { stage(); await play(r, mine, { head: goal(s) }); if (mine === run) lock(); };
   const lock = (note) => { world?.lock(''); panel(text('do', note || s.do), el('div', { className: 'answers' }, ...wheels(set)), row(button(L.ui.hear, hear), n > 1 && button(L.ui.again, again))); };
   async function set(value) {
-    if (!n++) api('/felt', { turn: r.id, kind: 'dial', heard: value }).catch(console.error);
+    if (!n++ && !r.unsaid) api('/felt', { turn: r.id, kind: 'dial', heard: value }).catch(console.error);
     await wait(900); if (mine !== run) return;
     if (value === code) { success(); return; }
     lock(L.ui.misheard);
@@ -237,11 +309,27 @@ function ready(r, mine, again) {
   begin();
 }
 
+/** Waits until a clip can be played. A connection that hangs is asked once more, and then the player gets a way to try again. */
+async function loaded(audio, tries = 2) {
+  const once = () => new Promise((ok, no) => { const late = setTimeout(() => no(new Error('The clip did not arrive. Check your connection and try again.')), 9000), over = (f) => () => { clearTimeout(late); f(); }; audio.oncanplaythrough = over(ok); audio.onerror = over(() => no(new Error('The clip could not be played.'))); audio.load(); });
+  for (;;) try { return await once(); } catch (e) { if (!--tries) throw e; }
+}
+
+/** A clock that looks like an audio clip, for a line nobody has recorded yet: the words light up and the guards react as the story says. */
+class Quiet {
+  constructor(seconds) { this.seconds = seconds; this.done = 0; this.since = null; }
+  get paused() { return this.since == null; }
+  get currentTime() { return Math.min(this.seconds, this.done + (this.paused ? 0 : (performance.now() - this.since) / 1000)); }
+  load() { setTimeout(() => this.oncanplaythrough?.()); }
+  async play() { this.since = performance.now(); this.timer = setTimeout(() => { this.done = this.seconds; this.since = null; this.onended?.(); }, (this.seconds - this.done) * 1000); }
+  pause() { if (this.paused) return; clearTimeout(this.timer); this.done = this.currentTime; this.since = null; this.onpause?.(); }
+}
+
 /** Plays the clip and moves everything from the audio's own clock. head: shown instead of the words. tick(t): true ends it. */
 async function play(r, mine, { replay = false, head, tick } = {}) {
-  const audio = sound = new Audio(file(`/api/chupke/turn/${r.id}/audio`)), line = replay || head ? null : words(r.parts), spans = line?.querySelectorAll('span');
-  if (!replay) { panel(head || line); stage(); }
-  await new Promise((ok, no) => { audio.oncanplaythrough = ok; audio.onerror = () => no(new Error('The clip could not be played.')); audio.load(); });
+  const audio = sound = r.unsaid ? new Quiet(r.duration) : new Audio(file(`/api/chupke/turn/${r.id}/audio`)), line = replay || (head && !r.unsaid) ? null : words(r.parts), spans = line?.querySelectorAll('span');
+  if (!replay) { panel(r.unsaid && text('unsaid', L.ui.unsaid), head, line); stage(); }
+  await loaded(audio);
   if (mine !== run) return;
   if (!replay) world?.startLine(r.duration);
   await audio.play().catch(() => { if (mine === run) throw new Error('Your browser blocked the sound. Allow sound for this page and try again.'); });
@@ -332,7 +420,7 @@ async function report() {
   const w = L.report, mine = run;
   let d; try { d = await api('/ending', { turns: night.map((x) => x.id) }); } catch (e) { panel(text('line', e.message), row(button(L.ui.again, report, 'go'))); return; }
   if (mine !== run) return;
-  const by = Object.fromEntries(d.turns.map((x) => [x.id, x])), of = (r) => `${r.k} / ${r.n}`, name = (k) => L.ways[k] || (k === 'none' ? L.ui.flat : /^\d+$/.test(k) ? [...k].join(' ') : w.unsure), tried = [...first.values()];
+  const by = Object.fromEntries(d.turns.map((x) => [x.id, x])), of = (r) => `${r.k} / ${r.n}`, name = (k) => L.ways[k] || (k === 'none' ? L.ui.flat : /^\d+$/.test(k) ? [...k].join(' ') : w.unsure), firsts = [...first.values()];
   const number = (label, value) => el('div', {}, el('b', { textContent: value }), el('span', { textContent: label }));
   const use = (u) => el('li', {}, el('b', { textContent: L.uses[u.use] || L.ways[u.use] }), el('span', { className: 'note', textContent: `${u.now.n ? `${w.now}: ${of(u.now)} · ` : ''}${w.all}: ${of(u.all)}${u.early ? ` (${w.early})` : ''}` }));
   const group = (title, cls, items) => items.length > 0 && el('section', {}, el('h2', { className: cls, textContent: title }), el('ul', {}, ...items.map(use)));
@@ -345,9 +433,9 @@ async function report() {
       button('▶', () => { sound?.pause(); play({ id: x.id }, run, { replay: true }).catch(() => {}); }));
   };
   const list = el('ol', { className: 'lines' }, ...night.map(line)); list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-label', L.ui.hear));
-  panel(text('verdict', w.title), el('div', { className: 'numbers' }, number(w.right, `${tried.filter(Boolean).length} / ${tried.length}`), number(w.voice, of(d.voice))),
+  panel(text('verdict', w.title), el('div', { className: 'numbers' }, number(w.right, `${firsts.filter(Boolean).length} / ${firsts.length}`), d.voice.n > 0 && number(w.voice, of(d.voice))),
     el('div', { className: 'uses' }, group(w.fits, 'won', d.uses.filter((u) => u.fits)), group(w.avoid, 'caught', d.uses.filter((u) => !u.fits))),
-    el('h2', { textContent: w.choices }), list, row(button(L.ui.restart, start, 'go'), el('a', { className: 'btn', href: S.recorded ? 'findings.html' : '/chupke/findings', textContent: w.more }), H && el('a', { className: 'btn', href: '/chupke/listen', textContent: W().only })));
+    night.length > 0 && el('h2', { textContent: w.choices }), list, row(button(L.ui.restart, start, 'go'), el('a', { className: 'btn', href: S.recorded ? 'dashboard.html' : '/dashboard', textContent: w.more }), H && el('a', { className: 'btn', href: '/chupke/listen', textContent: W().only })));
   $('#panel').scrollTop = 0;
 }
 
@@ -367,7 +455,7 @@ function tags() {
 }
 
 try {
-  S = await api('/play'); if (S.recorded && !localStorage.getItem('chupke-tongue')) lang = navigator.language.startsWith('hi') ? 'hindi' : 'english'; H = await api('/words', null, '/api/hear').catch(() => null); speak(lang); $('#tongue').onclick = start; start();
+  S = await api('/play'); if (S.recorded && !localStorage.getItem('chupke-tongue')) lang = Object.keys(S.languages).find((k) => S.languages[k].code.slice(0, 2) === navigator.language.slice(0, 2)) || 'english'; H = await api('/words', null, '/api/hear').catch(() => null); speak(lang); $('#tongue').onclick = switcher; start();
   try { const { World } = await import('../chupke/world.js'); world = new World($('#world'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }); if (place) world.setLevel(place); else stage(); } catch (e) { console.error(e); } // it can be played without 3D
   window.chupke = { get world() { return world; } };
   tags();

@@ -55,16 +55,17 @@ def test_the_website_answers_every_request_the_page_makes(recorded, tmp_path):
     out = tmp_path / "site"
     share.build(out)
     d = json.loads((out / "story.json").read_text())
-    assert list(d["play"]["languages"]) == [LANG]
+    book = json.loads((out / f"story-{LANG}.json").read_text())
+    assert set(d["play"]["languages"]) == set(levels.TALE) and d["play"]["languages"][LANG]["voiced"] == "all"
     have = {p.stem for p in (out / "clips").iterdir()}
     for s in d["play"]["languages"][LANG]["scenes"]:
-        for c in s["choices"][:1 if s["kind"] in share.ONE else None]:
-            takes = d["turns"][f"{LANG}|{s['id']}|{c['id']}"]
+        for c in s["choices"]:
+            takes = book["turns"][f"{s['id']}|{c['id']}"]
             assert takes and all(t["id"] in have for t in takes)
-        for part in ("talk", "wrong", "after"):
-            assert all(d["say"][f"{LANG}/{s['id']}/{part}/{n}"] in have for n in range(len(s[part])))
-    assert d["turns"][f"{LANG}|code|0"][0]["end"]["asked"] == share.CODE  # what the player sets the lock to is compared with this
-    slip = d["turns"][f"{LANG}|sleeping|0"]
+        for part in play.PARTS:
+            assert all(book["say"][f"{s['id']}/{part}/{n}"] in have for n in range(len(s[part])))
+    assert book["turns"]["code|0"][0]["end"]["asked"] == share.CODE  # what the player sets the lock to is compared with this
+    slip = book["turns"]["sleeping|0"]
     assert [t["fault"] for t in slip] == ["voice", None]  # the slip is what a player hears first
     assert slip[0]["end"]["uses"]["whisper"] is False and slip[0]["end"]["slips"]
 
@@ -82,10 +83,21 @@ def test_the_website_works_from_any_folder_and_keeps_secrets(recorded, tmp_path,
             assert private not in text, (p, private)
 
 
-def test_an_unfinished_language_is_left_out(recorded, tmp_path):
+def test_a_missing_recording_is_shown_as_text_and_never_counted(recorded, tmp_path):
     share.said(LANG, *share.lines(LANG)[0]).unlink()
-    with pytest.raises(SystemExit, match="english still needs 1 clips"):
-        share.build(tmp_path / "site")
+    share.build(tmp_path / "site")
+    d = json.loads((tmp_path / "site" / "story.json").read_text())
+    assert d["play"]["languages"][LANG]["voiced"] == "most" and d["play"]["languages"]["odia"]["voiced"] == "some"
+    for take in (t[0] for t in json.loads((tmp_path / "site" / "story-odia.json").read_text())["turns"].values()):
+        assert take["unsaid"] and "end" not in take  # "end" is what the last page counts
+
+
+def test_a_choice_without_a_recording_ends_as_the_story_says():
+    for lang in levels.TALE:
+        for level, i, script, pace in share.turns(lang):
+            wrong = i > 0 and play.KIND[level] in ("ways", "dial", "words") and level != "sunrise"
+            r = share.unsaid(lang, level, script, pace)
+            assert (r["outcome"], r["fault"]) == (("caught", "you") if wrong else ("success", None)), (lang, level, i)
 
 
 def test_it_never_deletes_a_folder_it_did_not_make(tmp_path):

@@ -180,11 +180,13 @@ main findings come first, and the keys W, N, S and X answer. What people heard i
 request with its request ID.
 
 **The story from a link.** `python -m chupke.share record CREDITS LANGUAGE...` records everything a player of the 16 scenes can hear, and
-`python -m chupke.share build FOLDER` writes a plain website with a first page, the game and the findings. A language is only included
-when no clip is missing. Things to know:
+`python -m chupke.share build FOLDER` writes a plain website with a first page, the game and the dashboard, in all 11 languages. A line
+without a recording is shown as text, the page says so, and it is never counted. Its outcome is what the story says for that choice. Record
+again and build again to fill the gaps. Things to know:
 
 - The first take is what a player hears first, good or bad. Only slips get more takes (up to two), for "send him again".
 - One voice plays Mithu in each language: the first in the list, not the best.
+- Every choice is recorded, the wrong ones too, so a player can hear what each one leads to.
 - The code is always 4715, and the last scene offers four recorded directions instead of any mix.
 - The listening scenes, the microphone and free play are not in it. What players answer stays in their browser and is not collected.
 - Its clips are never counted in the findings.
@@ -230,6 +232,7 @@ fixed test), `chupke/studies.py` (questions), `chupke/brain.py` (text models), `
 | `/chupke` | The game, in 11 languages |
 | `/chupke/free` | Free play: your own words, the microphone and every setting, in Hindi and English |
 | `/chupke/findings` | What the game found |
+| `/dashboard` | How the voice was tested: charts, clips and the 12 stress tests |
 | `/chupke/listen` | Only the listening scenes |
 | `/breaks` | What breaks: the wide test, 30 takes of the worst texts, and what people heard |
 | `/read` | Read a page: a photo or PDF becomes a checked recording |

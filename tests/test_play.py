@@ -106,7 +106,7 @@ def test_the_new_story_has_the_same_shape_in_every_language():
 def test_every_voice_of_the_story_exists_and_every_line_is_short_enough():
     for lang in levels.TALE:
         for level in play.ORDER:
-            for part in ("talk", "wrong", "after"):
+            for part in play.PARTS:
                 for n in range(len(levels.TALE[lang]["scenes"][level].get(part, []))):
                     text, model, voice, _ = play.say(lang, level, part, n, "mithu")
                     assert len(text) <= 500 and (model == config.MODEL or "<" not in text)

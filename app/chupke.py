@@ -204,7 +204,7 @@ def play_voice(lang: str):
 
 
 @router.get("/api/chupke/say/{lang}/{scene}/{part}/{n}")
-async def say(lang: str, scene: str, part: Literal["talk", "wrong", "after"], n: int, mithu: str = ""):
+async def say(lang: str, scene: str, part: Literal["talk", "others", "wrong", "after"], n: int, mithu: str = ""):
     """The spoken story. Only its own lines can be asked for, and each is made once and kept."""
     if lang not in levels.TALE or scene not in play.KIND or not 0 <= n < len(levels.TALE[lang]["scenes"][scene].get(part, [])):
         raise HTTPException(404, "No such line")

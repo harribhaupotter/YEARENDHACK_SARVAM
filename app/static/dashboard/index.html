@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chupke: how the voice was tested</title>
+<meta name="description" content="What a new Sarvam AI voice does well in 11 Indian languages, where it breaks, and the clips to prove it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/dashboard/dashboard.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/">Chupke</a>
+  <nav aria-label="On this page">
+    <a href="#skills">Skills</a><a href="#languages">Languages</a><a href="#whispers">Whispers</a><a href="#words">Difficult text</a><a href="#speed">Speed</a><a href="#feelings">Feelings</a><a href="#tests">12 tests</a>
+  </nav>
+  <a class="go" href="/chupke">Play the game</a>
+</header>
+<main>
+  <section class="hero">
+    <h1>What the voice can do, and where it breaks</h1>
+    <p class="lede">The game shows you one voice, one night. Behind it are thousands of clips of the same new Sarvam voice, tested on purpose until something went wrong.</p>
+    <dl id="totals" class="totals"></dl>
+    <p class="key"><span class="right">Came out right</span><span class="wrong">Went wrong</span><span class="measure">A plain measurement</span></p>
+    <aside class="checked">
+      <h2>How we checked the languages</h2>
+      <p><b>With native speakers,</b> for the languages where we could get hold of them.</p>
+      <p><b>With speech to text,</b> for most of the languages. The voice read a text aloud, a transcriber wrote down what it heard, and we compared the two to see if the model broke.</p>
+    </aside>
+  </section>
+
+  <section id="skills">
+    <h2>It shouts, laughs and reads codes almost perfectly</h2>
+    <p>We asked for the right line of eight game scenes, five times in each language. Each corner of the web is one skill. The further out the shape reaches, the more often the voice did it.</p>
+    <div class="cards wide-left">
+      <figure id="radar"><figcaption><b>Skills of the voice</b><span>Share of clips that came out as asked</span></figcaption></figure>
+      <figure id="ends"><figcaption><b>All scene clips together</b><span>Everything in the clip had to be right</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="languages">
+    <h2>Every language has its own weak spots</h2>
+    <p>Pick what to compare. Brighter squares mean more. Point at a square, or tap it, for the exact count.</p>
+    <div class="switch" role="group" aria-label="What to compare"><button type="button" data-map="hard" aria-pressed="true">Difficult text that went wrong</button><button type="button" data-map="skills" aria-pressed="false">Skills that came out right</button></div>
+    <div class="cards one"><figure id="heat"><figcaption><b></b><span></span></figcaption></figure></div>
+  </section>
+
+  <section id="whispers">
+    <h2>Whispers are the weak point</h2>
+    <p>A whisper starts well and then fades back into a normal voice. A laugh or a cry just before it stops the whisper almost every time, even though every word is still right.</p>
+    <div class="cards">
+      <figure id="fade"><figcaption><b>One whisper, four sentences</b><span>Share of clips still whispering at each sentence</span></figcaption></figure>
+      <figure id="before"><figcaption><b>The same whisper after another sound</b><span>Clips that were really whispered</span></figcaption></figure>
+    </div>
+    <div id="fades" class="clips two"></div>
+  </section>
+
+  <section id="words">
+    <h2>Plain sentences never broke. Messy ones do</h2>
+    <p id="wordsay"></p>
+    <div class="cards">
+      <figure id="range"><figcaption><b>How often each kind of text went wrong</b><span>The dot is what we measured, the line is the likely range</span></figcaption></figure>
+      <figure id="fixes"><figcaption><b>Some mistakes have an easy cure</b><span>Right out of 10, before and after one change</span></figcaption></figure>
+    </div>
+    <h3>Hear it go wrong</h3>
+    <p>Each of these failed again when we sent it many more times.</p>
+    <div id="examples" class="clips"></div>
+  </section>
+
+  <section id="speed">
+    <h2>It answers quickly, until you ask too much at once</h2>
+    <p id="speedsay"></p>
+    <div class="cards three">
+      <figure id="first"><figcaption><b>Time until the first sound</b><span>Clips, by milliseconds</span></figcaption></figure>
+      <figure id="tags"><figcaption><b>More feelings in a line, more waiting</b><span>Milliseconds for the whole clip. Each dot is a clip, the bar is the middle one</span></figcaption></figure>
+      <figure id="load"><figcaption><b>Requests at the same time</b><span>Clips made, and requests turned away</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="feelings">
+    <h2>Could a person hear the feeling?</h2>
+    <p>One person heard the same Hindi line in nine moods without seeing which one was asked for. Squares on the diagonal are correct guesses. It is a small test: two clips for each mood.</p>
+    <div class="cards one narrow"><figure id="guess"><figcaption><b>Asked for, and heard</b><span id="guesssay"></span></figcaption></figure></div>
+  </section>
+
+  <section id="tests">
+    <h2>The 12 tests we started with</h2>
+    <p>This was the first dashboard of the project, before there was a game. Each test tries to break the voice in one way. Open one to see what we sent and to hear the result.</p>
+    <div class="switch" id="show" role="group" aria-label="Which tests to show"></div>
+    <div id="list"></div>
+  </section>
+
+  <section id="trust" class="trust">
+    <h2>How far to trust this</h2>
+    <ul>
+      <li><b>Software judged every number in the charts, except the feelings.</b> Speech recognition checked the words, and sound analysis checked whispers, shouts and laughs. Both make mistakes.</li>
+      <li><b>Unsure clips are left out of the shares.</b> They are never counted as right or wrong. Sighs and cries were often too close to call, so read those two with care.</li>
+      <li><b>Small counts move a lot.</b> The square for one skill in one language can rest on five clips.</li>
+      <li><b>Only real clips are here.</b> Practice runs with a fake voice are not in any chart.</li>
+    </ul>
+    <p class="row"><a class="go" href="/chupke">Play the game</a><a class="btn" href="/">Home</a></p>
+  </section>
+</main>
+<div id="tip" role="status" hidden></div>
+<script type="module" src="/static/dashboard/dashboard.js"></script>
+</body>
+</html>

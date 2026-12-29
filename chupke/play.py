@@ -1,7 +1,7 @@
 """The game itself: one story of 16 scenes, and what the player does in each.
 
   feel     how should Mithu sound?            Then the player says how he did sound, and that answer is kept
-  words    what should Mithu say?             Wrong words cost nothing: only the right ones are sent
+  words    what should Mithu say?             Wrong words are only spoken, never judged. The right ones are sent
   ways     how should Mithu say it?           The scenes Chupke always had
   dial     hear four whispered numbers and set the lock
   order    put a story in order
@@ -32,9 +32,11 @@ CHOICES = {
     "banyan": ["happy happy", "sad sad", "angry angry"], "kitchen": ["sad sad", "happy happy", "angry angry"], "merchant": ["angry angry", "happy happy", "sad sad"],
     "gate": ["normal normal"], "truth": ["normal normal"], "child": ["normal angry sad whisper"], "crossing": ["shout normal shout normal shout"], "sunrise": ["shout happy normal"],
 }
+PARTS = ("talk", "others", "wrong", "after")  # everything in a scene that is spoken but not judged
 FEELINGS = ("happy", "sad", "angry", "fear")
 STYLES = ("whisper", "normal", "shout", *FEELINGS)
 SOUNDS = ("laugh", "cry", "sigh", "cough")
+HOWTO = yaml.safe_load((Path(__file__).parent / "howto.yaml").read_text())
 FELT = {k: v["feelings"] for k, v in yaml.safe_load((Path(__file__).parents[1] / "hear" / "words.yaml").read_text()).items()}
 
 # Who speaks the rest of the story, as (model, voice, credits for 1,000 characters). None of it is judged. The voices without a
@@ -56,7 +58,11 @@ def spoken(line):
 
 def say(lang, scene, part, n, mithu=None):
     """One line of the story, ready to send: (text, model, voice, credits for 1,000 characters). mithu: the voice he has in this game."""
-    who, feel, text = spoken(levels.TALE[lang]["scenes"][scene][part][n])
+    line = levels.TALE[lang]["scenes"][scene][part][n]
+    if part == "others":  # the wrong words, in Mithu's voice and said the way the right ones are
+        way = CHOICES[scene][0].split()[0]
+        line = "mithu: " + line if way == "normal" else f"mithu/{way}: {line}"
+    who, feel, text = spoken(line)
     voice = mithu if who == "mithu" else VOICES[who][lang != "english"]
     model, price = V3 if who == "n" else FLASH if who == "meera" and not feel else (config.MODEL, 1)
     return f"<{feel}>{text}" if feel else text, model, voice, price
@@ -101,7 +107,7 @@ def shown():
             talk = {k: [dict(zip(("who", "feel", "text"), spoken(s))) for s in t.get(k, [])] for k in ("talk", "wrong", "after")}
             scenes.append(dict(id=level, kind=KIND[level], act=ACTS.get(level), place=t["place"], see=t.get("see") or old["see"], do=t.get("do") or old["do"], others=t.get("others", []),
                                limit=levels.BY_ID[level].get("limit"), choices=ways, **talk))
-        out[lang] = dict(name=x["name"], code=engine.CODES[lang], ui=x["ui"] | tale["ui"], ways=x["ways"] | {k: FELT[lang][k] for k in FEELINGS}, cast=tale["cast"], acts=tale["acts"], intro=tale["intro"],
+        out[lang] = dict(name=x["name"], code=engine.CODES[lang], ui=x["ui"] | tale["ui"] | HOWTO[lang], english=lang.capitalize(), ways=x["ways"] | {k: FELT[lang][k] for k in FEELINGS}, cast=tale["cast"], acts=tale["acts"], intro=tale["intro"],
                          scenes=scenes, uses=story["uses"], report=story["report"])
     return out
 

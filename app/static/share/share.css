@@ -1,15 +1,10 @@
 /* The first page of the recorded website. Colours and buttons come from play.css. */
 .share{overflow-x:hidden}
-.share .top{position:relative;min-height:94vh;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:120px max(20px,calc(50vw - 440px)) 44px;background:linear-gradient(#0d143300 20%,#0d1433d9 62%,#0d1433)}
-.share h1{font-size:clamp(3.4rem,9vw,6rem);line-height:.95;margin:0;color:var(--lamp)}.share .top p{max-width:60ch;font-size:1.15rem}.share .top .note{font-size:.95rem}
-.share .rest{position:relative;background:var(--night);padding:24px max(20px,calc(50vw - 440px)) 90px;display:grid;gap:64px}
-.share h2{font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.2;margin:0 0 12px}.share section p{max-width:66ch;color:#dfe0ee;margin:0 0 14px;line-height:1.65}
-.share .btn{display:inline-block}.share .rest>.row{margin:0}
-#pairs{display:grid;gap:14px;margin-top:20px}
-.pair{border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:grid;gap:14px;background:#111a3f}.pair h3{margin:0;font-size:1.12rem}
-.pair .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.share .pair p{margin:0}
-.take{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;text-align:left;background:var(--deep);align-content:start}.take i{grid-row:span 2;font-style:normal;font-size:1.3rem;color:var(--c)}.take b{color:var(--c)}
-.take code{font:.88rem/1.5 ui-monospace,monospace;color:var(--mute);overflow-wrap:anywhere;white-space:pre-wrap}.take.bad{--c:var(--bad)}.take.good{--c:var(--good)}.take[data-on]{border-color:var(--c)}
-.blame{padding:0;margin:0 0 16px;list-style:none;counter-reset:n;display:grid;gap:12px}.blame li{counter-increment:n;padding-left:40px;position:relative;line-height:1.6;max-width:66ch}.blame li::before{content:counter(n);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--lamp);color:#241603;font-weight:650;font-size:.9rem}
-.share table{border-collapse:collapse;width:100%;max-width:520px;margin:0 0 14px}.share td,.share th{text-align:left;padding:10px 16px 10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.share th{color:var(--mute);font-weight:500}
-@media(max-width:700px){.pair .two{grid-template-columns:1fr}.share .rest{gap:48px}}
+.share .top{position:relative;min-height:96vh;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;padding:120px max(24px,calc(50vw - 520px)) 60px;background:linear-gradient(#0d143300 20%,#0d1433d9 62%,#0d1433)}
+.share h1{font-size:clamp(3.6rem,10vw,6.6rem);line-height:.95;margin:0;color:var(--lamp);width:max-content}.share .top p{max-width:58ch;font-size:1.17rem}.share .top .note{font-size:.98rem}
+.share .btn{display:inline-block;padding:13px 24px;transition:border-color .16s,background .16s}.share .btn:hover{border-color:var(--lamp)}.share .go.btn:hover{background:#ffc261}
+.share .rest{position:relative;background:var(--night);padding:50px max(24px,calc(50vw - 520px)) 80px;display:grid;gap:96px}
+.share h2{font-size:clamp(1.6rem,3.6vw,2.2rem);line-height:1.2;margin:0 0 12px}.share section p{max-width:56ch;color:#dfe0ee;margin:0 0 20px;line-height:1.65}
+.steps3{list-style:none;counter-reset:n;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 40px}.steps3 li{counter-increment:n;display:grid;gap:6px;align-content:start;line-height:1.6}.steps3 li::before{content:counter(n);font:600 2.3rem/1 var(--serif);color:var(--lamp);margin-bottom:8px}.steps3 b{font-size:1.12rem;font-weight:650}.steps3 span{color:var(--mute)}
+.door{display:grid;grid-template-columns:1.1fr 1fr;gap:36px 64px;align-items:center}.door dl{margin:0}.door dl div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:15px 0;border-top:1px solid var(--line)}.door dl div:last-child{border-bottom:1px solid var(--line)}.door dt{color:#dfe0ee}.door dd{margin:0;font-size:1.35rem;font-weight:650;white-space:nowrap}
+@media(max-width:760px){.steps3,.door{grid-template-columns:minmax(0,1fr)}.share .rest{gap:68px}.share .top{padding-bottom:36px}}

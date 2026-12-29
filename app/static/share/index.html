@@ -13,42 +13,26 @@
 <canvas id="world" aria-hidden="true"></canvas>
 <div class="top">
   <h1>Chupke</h1>
-  <p>You are a thief in a haveli at night. If you speak, the guards wake up, so a parrot speaks for you. His voice is Sarvam’s newest AI voice, and the guards react to <b>how he really said it</b>.</p>
-  <p class="row"><a class="go btn" href="play.html">Play the story</a><a class="btn" href="findings.html">See what we found</a></p>
-  <p class="note">16 scenes, in Hindi and English. No sign-up. Turn your sound on.</p>
+  <p>You are a thief in a haveli at night. If you speak, the guards wake up, so Mithu the parrot speaks for you. His voice is an AI voice from Sarvam, and the guards react to <b>how he really said it</b>.</p>
+  <p class="row"><a class="go btn" href="play.html">Play the story</a><a class="btn" href="dashboard.html">See how the voice was tested</a></p>
+  <p class="note">16 scenes in 11 languages. No sign-up. Turn your sound on.</p>
 </div>
 <div class="rest">
   <section>
-    <h2>The words can be right and the voice still wrong</h2>
-    <p>A transcript cannot tell you that a whisper came out loud. In Chupke, that wakes the guard. Below, the same voice says the same sentence twice. Only one thing in the request changed.</p>
-    <div id="pairs"><p class="note">Loading the clips…</p></div>
-  </section>
-  <section>
-    <h2>Was it you, or the voice?</h2>
-    <ol class="blame">
-      <li><b>What the scene needs.</b> A whisper, because a guard sleeps beside Meera.</li>
-      <li><b>What you asked for.</b> If you chose a shout, you are caught.</li>
-      <li><b>What the voice did.</b> If you asked for a whisper and it spoke aloud, the parrot slipped. You are not blamed, and the clip becomes evidence.</li>
+    <h2>How to play</h2>
+    <ol class="steps3">
+      <li><b>Read what the scene needs</b><span>A guard sleeps beside Meera, so she needs a whisper.</span></li>
+      <li><b>Choose what Mithu says, or how</b><span>Whisper, full voice, shout, laugh or cry. Wrong choices have their own endings, so try them.</span></li>
+      <li><b>Listen to what happens</b><span>The guards only know what they hear. If you chose right and the voice slipped, it is not your fault.</span></li>
     </ol>
-    <p>A missing whisper only counts against the voice when two separate judges agree. If they are not sure, nobody is blamed.</p>
   </section>
-  <section>
-    <h2>How good is the voice?</h2>
-    <p>It said the right line of eight scenes 440 times, in 11 languages, on 26 December 2026.</p>
-    <table>
-      <thead><tr><th>We asked for</th><th>It came out right</th></tr></thead>
-      <tbody>
-        <tr><td>A shout</td><td>55 of 55</td></tr>
-        <tr><td>A four-digit code</td><td>55 of 55</td></tr>
-        <tr><td>A laugh</td><td>52 of 52</td></tr>
-        <tr><td>One whispered sentence</td><td>185 of 205</td></tr>
-        <tr><td>Four whispered sentences</td><td>31 of 49</td></tr>
-      </tbody>
-    </table>
-    <p class="note">Software judged these clips and nobody has checked them by ear yet. Clips it was not sure about are left out.</p>
+  <section class="door">
+    <div><h2>Curious about the voice itself?</h2>
+    <p>We sent it thousands of lines on purpose, to find out what it can do and where it breaks. The dashboard has the charts and the clips.</p>
+    <p class="row"><a class="btn" href="dashboard.html">Open the dashboard</a></p></div>
+    <dl id="facts"><div><dt>A shout came out right</dt><dd>55 of 55</dd></div><div><dt>A whisper of four sentences</dt><dd>31 of 49</dd></div><div><dt>A whisper right after a cry</dt><dd>0 of 29</dd></div></dl>
   </section>
-  <p class="row"><a class="go btn" href="play.html">Play the story</a><a class="btn" href="findings.html">All the findings</a><a class="btn" href="https://github.com/harribhaupotter/YEARENDHACK_SARVAM">The code</a></p>
-  <p class="note">Built for the Beta Testers track of the Sarvam Year-End Hackathon. Every voice here is AI-generated.</p>
+  <p class="note">Built for the Beta Testers track of the Sarvam Year-End Hackathon. Every voice here is AI-generated and was judged by software. <a href="https://github.com/harribhaupotter/YEARENDHACK_SARVAM">See the code</a></p>
 </div>
 <script type="module" src="./static/share/share.js"></script>
 </body>
