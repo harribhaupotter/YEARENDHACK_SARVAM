@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chupke: a stealth game that tests AI voices</title>
+<meta name="description" content="Sneak through a haveli at night. A parrot speaks for you with a Sarvam AI voice, and the guards react to how he really said it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1433'/%3E%3Cpath d='M16 5c4 5 6 8 6 12a6 6 0 0 1-12 0c0-4 2-7 6-12z' fill='%23f4b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./static/play/play.css">
+<link rel="stylesheet" href="./static/share/share.css">
+<script type="importmap">{"imports":{"three":"./static/vendor/three/three.module.min.js","three/addons/":"./static/vendor/three/addons/"}}</script>
+</head>
+<body class="share">
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="top">
+  <h1>Chupke</h1>
+  <p>You are a thief in a haveli at night. If you speak, the guards wake up, so a parrot speaks for you. His voice is Sarvam’s newest AI voice, and the guards react to <b>how he really said it</b>.</p>
+  <p class="row"><a class="go btn" href="play.html">Play the story</a><a class="btn" href="findings.html">See what we found</a></p>
+  <p class="note">16 scenes, in Hindi and English. No sign-up. Turn your sound on.</p>
+</div>
+<div class="rest">
+  <section>
+    <h2>The words can be right and the voice still wrong</h2>
+    <p>A transcript cannot tell you that a whisper came out loud. In Chupke, that wakes the guard. Below, the same voice says the same sentence twice. Only one thing in the request changed.</p>
+    <div id="pairs"><p class="note">Loading the clips…</p></div>
+  </section>
+  <section>
+    <h2>Was it you, or the voice?</h2>
+    <ol class="blame">
+      <li><b>What the scene needs.</b> A whisper, because a guard sleeps beside Meera.</li>
+      <li><b>What you asked for.</b> If you chose a shout, you are caught.</li>
+      <li><b>What the voice did.</b> If you asked for a whisper and it spoke aloud, the parrot slipped. You are not blamed, and the clip becomes evidence.</li>
+    </ol>
+    <p>A missing whisper only counts against the voice when two separate judges agree. If they are not sure, nobody is blamed.</p>
+  </section>
+  <section>
+    <h2>How good is the voice?</h2>
+    <p>It said the right line of eight scenes 440 times, in 11 languages, on 26 December 2026.</p>
+    <table>
+      <thead><tr><th>We asked for</th><th>It came out right</th></tr></thead>
+      <tbody>
+        <tr><td>A shout</td><td>55 of 55</td></tr>
+        <tr><td>A four-digit code</td><td>55 of 55</td></tr>
+        <tr><td>A laugh</td><td>52 of 52</td></tr>
+        <tr><td>One whispered sentence</td><td>185 of 205</td></tr>
+        <tr><td>Four whispered sentences</td><td>31 of 49</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Software judged these clips and nobody has checked them by ear yet. Clips it was not sure about are left out.</p>
+  </section>
+  <p class="row"><a class="go btn" href="play.html">Play the story</a><a class="btn" href="findings.html">All the findings</a><a class="btn" href="https://github.com/harribhaupotter/YEARENDHACK_SARVAM">The code</a></p>
+  <p class="note">Built for the Beta Testers track of the Sarvam Year-End Hackathon. Every voice here is AI-generated.</p>
+</div>
+<script type="module" src="./static/share/share.js"></script>
+</body>
+</html>

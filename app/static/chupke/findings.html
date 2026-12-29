@@ -14,7 +14,7 @@ td small{display:block;color:var(--mute)}.ear button{padding:10px 18px}.item p{m
 .vs{display:grid;grid-template-columns:minmax(120px,1fr) 1.2fr auto;gap:6px 12px;align-items:center;font-variant-numeric:tabular-nums}.vs i{display:block;height:12px;border-radius:3px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}.vs i b{display:block;height:100%;background:var(--focus);border-radius:3px}
 .hold .cell{text-align:center;padding:9px 16px!important;border:2px solid var(--page);border-radius:6px;background:color-mix(in srgb,var(--focus) calc(var(--p,0%) * .75),var(--card))}.hold th{padding-right:16px!important}
 #answers .no{opacity:.85}details{margin:18px 0}details>summary{cursor:pointer;font-weight:600;font-size:1.05rem}
-.demo :is(#look,#save,#pack,#mode,.ear,#ask,#run,.fields:has(#takes)){display:none!important}
+.bare :is(.own,#stats){display:none}.demo :is(#look,#save,#pack,#mode,.ear,#ask,#run,.fields:has(#takes)){display:none!important}
 .lede{font-size:1.15rem;color:var(--ink);margin:14px 0 18px}#short{padding:16px 20px}#short h2{margin:0 0 8px}#short ul{margin:0;padding-left:20px;display:grid;gap:7px;max-width:85ch}
 .path{list-style:none;counter-reset:n;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 26px}.path li{counter-increment:n;color:var(--mute);padding-top:12px;border-top:2px solid var(--line)}.path li b{display:block;color:var(--ink)}.path li b::before{content:counter(n) ". "}
 #look{margin-top:28px}#look h2{margin:0 0 10px}#look label{color:var(--ink)}#look .fields{margin:0}#query{flex:1;min-width:min(100%,260px)}#told:not(:empty){margin-top:14px}#told>p{color:var(--ink)}#told td button{margin-right:6px}
@@ -51,12 +51,12 @@ progress{width:220px;accent-color:var(--focus)}
   <div class="fields"><button id="hear" class="primary">Play a sentence</button><button data-ear="whisper">Whisper</button><button data-ear="normal">Normal</button><button data-ear="shout">Shout</button><button data-ear="laugh" hidden>Laugh</button><button data-ear="cry" hidden>Cry</button><button data-ear="sigh" hidden>Sigh</button><button data-ear="cough" hidden>Cough</button><button data-ear="mixed">Mixed</button></div><p class="note" id="earnote" role="status"></p></section>
 <div id="cure" hidden><h2>What makes a slip go away</h2><p id="curenote"></p><div class="scroll" id="cures"></div></div>
 
-<h2>Lines that go wrong</h2><p>Found in play and in the fixed test. The ones that failed again most often come first. <span id="oneoffs"></span></p><div id="bugs"></div>
+<div class="own"><h2>Lines that go wrong</h2><p>Found in play and in the fixed test. The ones that failed again most often come first. <span id="oneoffs"></span></p><div id="bugs"></div></div>
 
 <h2>How far to trust this</h2><p id="people"></p><p id="trust"></p>
 
 
-<details><summary>Every voice, in numbers</summary>
+<details class="own"><summary>Every voice, in numbers</summary>
 <p>Every voice says the same eight lines, so voices can be compared fairly. Lines typed by players are only used to find new problems.</p>
 <div class="fields"><label class="note">Takes of each line <input id="takes" type="number" min="1" max="10" value="2" style="width:70px"></label><button id="run"></button></div>
 <div class="scroll" id="voices"></div><div class="scroll" id="lines"></div>
@@ -64,14 +64,14 @@ progress{width:220px;accent-color:var(--focus)}
 
 
 </details>
-<h2>Tags players tried that do not exist</h2><div id="wishes"></div>
+<div class="own"><h2>Tags players tried that do not exist</h2><div id="wishes"></div></div>
 </main>
 <script type="module">
 const $ = (s) => document.querySelector(s);
 const make = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 const clip = window.chupkeClip || ((path) => path);
 const pc = (x) => x == null ? '–' : Math.round(100 * x) + '%';
-const mode = () => $('#mode').value;
+const mode = () => $('#mode').value, demo = document.body.classList.contains('demo');
 let ear = null, player = null, price = null, timer;
 async function api(p, body) {
   const r = await fetch('/api/chupke' + p, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -100,6 +100,7 @@ function answer(a) {
 
 async function load() {
   const r = await api('/report?mode=' + mode());
+  document.body.classList.toggle('bare', demo && !r.totals.turns && !r.totals.fixed); // the recorded website may only have the experiments
   $('#mock').hidden = mode() === 'sarvam'; $('#pack').href = '/api/chupke/pack.zip?mode=' + mode(); $('#save').href = '/api/chupke/report.md?mode=' + mode();
   $('#stats').replaceChildren(...[[r.totals.turns, 'lines played'], [r.totals.voice_slips, 'voice slips'], [r.totals.player_mistakes, 'player mistakes'], [r.totals.unclear, 'too close to call'], [r.totals.study + r.totals.fixed, 'test clips']].map(([n, x]) => { const d = make('div', x); d.prepend(make('b', n)); return d; }));
   $('#answers').replaceChildren(...r.answers.map(answer));
@@ -110,7 +111,7 @@ async function load() {
     if (firm.length && weak.length) lines.push(`For long whispers the voice matters. ${firm.map(name).join(', ')} still whispered in the last of five sentences every time. ${weak.map(name).join(', ')} mostly did not.`);
   }
   if (r.cures[0] && r.cures[0].k / r.cures[0].n > 0.6) lines.push(`When a line keeps failing, what helped most was: ${r.cures[0].name} (right in ${r.cures[0].k} of ${r.cures[0].n}, on ${r.cures[0].slips} line${r.cures[0].slips > 1 ? 's' : ''} so far).`);
-  if (!r.ears.n) lines.push('No person has checked these results by ear yet. You can do that below.');
+  if (!r.ears.n) lines.push(`These results rest on ${r.totals.study} clips judged by software. No person has checked them by ear yet.${demo ? '' : ' You can do that below.'}`);
   $('#short').hidden = !r.answers.some((a) => a.verdict !== 'none'); $('#short ul').replaceChildren(...lines.map((x) => make('li', x)));
   $('#hold').hidden = !r.hold.voices.length;
   if (r.hold.voices.length) {

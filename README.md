@@ -1,6 +1,8 @@
 # Chupke (TTS-FUZZ)
 
-**A stealth game that tests how well AI voices speak Indian languages.**
+**A stealth game where an AI voice speaks for you, and the guards react to how it really sounded.**
+
+![The title screen: a guard sleeps in a lamp-lit haveli while the thief, with a parrot on his shoulder, and Meera wait on either side](docs/images/home.jpg)
 
 *Chupke* means "quietly" in Hindi. TTS-FUZZ is what it does: it pushes a text-to-speech (TTS) voice until something breaks,
 then records what went wrong.
@@ -16,10 +18,27 @@ them back. You must stay hidden, so Mithu, a talking parrot, carries your messag
 Mithu speaks with a Sarvam AI voice, and the guards react to **how he really said it**. If you asked for a whisper and the voice
 shouted, that is a slip by the voice, not by you. The game tells you so and keeps the clip as evidence.
 
+## The finding to hear first
+
+**A cry or a laugh before a whisper stops the whisper.** Same voice, same words, one tag added:
+
+| Request | Whispered |
+|---|---|
+| `<whisper>Leave this place. This house is mine.` | 27 of 27 |
+| `[CRY] <whisper>Leave this place. This house is mine.` | 0 of 29 |
+| `[LAUGH] <whisper>Leave this place. This house is mine.` | 4 of 27 |
+
+The words were still right, so a transcript does not show the problem. The cry did this on all 10 Hindi and English voices we tried,
+and writing the whisper tag first did not help (0 of 28). **Until it is fixed, send the sound and the whisper as two requests.**
+
+This is from 370 clips made on 28 December 2026. We planned 390, and our credit limit stopped the last 20. Software judged the clips.
+Nobody has checked them by ear yet, but a second, simpler measurement agreed (`python -m chupke.pulse`). Clips that were too close to call are left out.
+
 ## What you can do
 
 - **Play the story:** 16 scenes in 11 languages, with whispers, shouts, laughs, cries, codes and feelings.
 - **See the findings:** what the voice did well, where it slipped, and the clips to prove it.
+- **Share it:** turn the whole story into a website that needs no key and cannot spend your credits.
 - **Run stress tests:** 12 tests for things like long scripts, slow playback and emotion.
 - **Compare voices:** a blind arena, where you vote without knowing which model is speaking.
 - **Read a page aloud:** turn a photo, PDF or pasted text into a recording that is checked for mistakes.
@@ -55,6 +74,22 @@ You need [uv](https://docs.astral.sh/uv/) and a [Sarvam AI](https://www.sarvam.a
 
 > **Good to know:** playing with a Sarvam voice spends real credits. The limits are in `.env`. The site has no login, so do not
 > put it on the public internet with your key.
+
+## Put it online without a key
+
+The live game spends your credits, so do not put it on the internet. Share the recorded version instead. It is the same 3D game with
+real Sarvam clips, slips included.
+
+```bash
+source .venv/bin/activate                              # or .venv-game
+python -m chupke.share record 50 hindi english         # makes missing clips, at most 50 credits in total
+python -m chupke.share build data/site                 # writes a plain website, about 20 MB
+python -m http.server -d data/site 8080                # try it at http://127.0.0.1:8080
+```
+
+Recording Hindi and English took about 40 credits. The folder works on any static host. `ffmpeg` makes it much smaller, but is optional.
+
+![The first scene, under the banyan tree](docs/images/village.jpg)
 
 ## Pages
 
@@ -92,7 +127,7 @@ We had Sarvam's new voice model say the scenes' lines 440 times across the 11 la
 | One whispered sentence | 185 of 205 |
 | Four whispered sentences | 31 of 49 |
 
-The main weakness is that **long whispers fade** back into a normal voice.
+Here the main weakness is that **long whispers fade** back into a normal voice.
 
 These results were judged by software and nobody has checked the clips by ear yet. Clips that could not be judged are left out.
 
