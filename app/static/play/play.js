@@ -106,6 +106,8 @@ function clip(url) {
 /** Gets the next lines ready, one at a time. */
 async function ahead() {
   const mine = ++queue, i = at, want = [[i, 'talk'], [i, 'after'], [i + 1, 'talk']];
+  // Mithu's own clips first: they are here before the player has read the choices.
+  for (const id of await window.chupkeTakes?.(lang, L.scenes[i].id).catch(() => []) ?? []) { if (mine !== queue) return; await fetched(id, 8000).catch(() => {}); }
   for (const [k, part] of want) for (let n = 0; n < (L.scenes[k]?.[part].length || 0); n++) { if (mine !== queue || !voices) return; await clip(lineUrl(L.scenes[k].id, part, n)); }
 }
 function voiceSwitch() {
@@ -345,10 +347,14 @@ function ready(r, mine, again) {
 
 /** One recorded take of Mithu, fetched completely before it plays, so that a slow connection cannot stop it half way. */
 const takes = new Map();
+function fetched(id, ms) {
+  if (!takes.has(id)) { const got = fetch(file(`/api/chupke/turn/${id}/audio`), within(ms)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((b) => URL.createObjectURL(b)); takes.set(id, got); got.catch(() => takes.delete(id)); }
+  return takes.get(id);
+}
 async function take(id, tries = 2) {
-  for (; !takes.has(id);) try { const r = await fetch(file(`/api/chupke/turn/${id}/audio`), within(8000)); if (!r.ok) throw new Error(r.status); takes.set(id, URL.createObjectURL(await r.blob())); }
-    catch { if (!--tries) throw new Error('The clip did not arrive. Check your connection and try again.'); }
-  const audio = new Audio(takes.get(id)); audio.preload = 'auto';
+  let url;
+  while (!url) try { url = await Promise.race([fetched(id, 20000), wait(5000).then(() => Promise.reject(new Error('late')))]); } catch { takes.delete(id); if (!--tries) throw new Error('The clip did not arrive. Check your connection and try again.'); }
+  const audio = new Audio(url); audio.preload = 'auto';
   await Promise.race([wait(1500), new Promise((ok) => { audio.oncanplaythrough = audio.oncanplay = ok; audio.onerror = ok; audio.load(); })]); // some browsers never say that they are ready
   return audio;
 }
@@ -364,10 +370,10 @@ class Quiet {
 
 /** Plays the clip and moves everything from the audio's own clock. head: shown instead of the words. tick(t): true ends it. */
 async function play(r, mine, { replay = false, head, tick } = {}) {
-  const line = replay || (head && !r.unsaid) ? null : words(r.parts), spans = line?.querySelectorAll('span');
-  if (!replay) { panel(r.unsaid && text('unsaid', L.ui.unsaid), head, line); }
-  const audio = r.unsaid ? new Quiet(r.duration) : await take(r.id);
-  if (mine !== run) return; sound = audio;
+  const line = replay || (head && !r.unsaid) ? null : words(r.parts), spans = line?.querySelectorAll('span'), coming = !replay && !r.unsaid && text('note', L.ui.going);
+  if (!replay) { panel(coming, r.unsaid && text('unsaid', L.ui.unsaid), head, line); }
+  const ear = replay || ['dial', 'moment'].includes(scene().kind), audio = r.unsaid ? new Quiet(r.duration) : ear ? await take(r.id) : await take(r.id, 1).catch(() => new Quiet(r.duration)); // the words can go on without the sound, unless the scene is about hearing it
+  if (mine !== run) return; sound = audio; if (coming) coming.remove();
   if (!replay) world?.startLine(r.duration);
   await audio.play().catch(() => { if (mine === run) throw new Error('Your browser blocked the sound. Allow sound for this page and try again.'); });
   if (replay) return;

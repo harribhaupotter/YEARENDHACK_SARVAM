@@ -8,6 +8,9 @@
   window.chupkeRecorded = true;
   window.chupkeClip = (path) => { const id = path.match(/\/turn\/(\w+)\/audio$/)?.[1]; return id ? `clips/${id}.${end}` : path; };
 
+  /** The clips of one scene that can be heard next, so that they are here before they are asked for. */
+  window.chupkeTakes = async (lang, level) => { const { turns } = await book(lang); return Object.keys(turns).filter((k) => k.startsWith(level + '|')).map((k) => turns[k][((sent[`${lang}|${k}`] ?? -1) + 1) % turns[k].length]).filter((t) => t && !t.unsaid).map((t) => t.id); };
+
   // The same report the server makes (chupke/ending.py). The judging was done there; this only counts.
   function ending(d, ids) {
     const mine = [...new Set(ids)].map((id) => [id, byId.get(id)]).filter(([, t]) => t?.end).map(([id, t]) => {
