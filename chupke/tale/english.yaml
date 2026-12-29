@@ -55,17 +55,19 @@ scenes:
   sleeping:
     place: "The servants' passage"
     talk:
-      - "n: Meera goes ahead alone. You follow in the shadows, and Mithu flies between you."
-      - "n: In the passage a guard has fallen asleep on his stool, right beside her. There are two doors. Meera looks back at you. Which one?"
-      - "mithu/whisper: The cook's boy came through the left one. He smelled of chillies."
+      - "n: The passage ends at two doors, and a guard is asleep between them. You try the right one. Meera tries the left one."
+      - "n: Which one is it? If you open the wrong room, the guards inside will wake up. Mithu flies up and looks into both."
+      - "mithu/whisper: On the right, guards are sleeping. On the left, there are stairs. Everybody to the left!"
+    see: "A guard is asleep between the two doors."
+    do: "Tell Meera to take the left door. You will follow her."
     wrong: ["guard: Who said that? Who is there?", "guard/shout: Thieves! Wake up, all of you!"]
     after:
-      - "n: The guard smiles in his sleep. Meera is through."
+      - "n: The guard smiles in his sleep. You are both through the left door."
       - "mithu/whisper: I have never been so quiet in my life. It was horrible."
   corridor:
     place: "The long gallery"
     talk:
-      - "n: Behind the door lies a long gallery. Three guards are snoring here, each one louder than the last."
+      - "n: Behind the door lies a long gallery. Three guards are dozing here. The steps of two people would wake them, so Meera goes first, alone."
       - "n: Meera holds up her empty hands. Where is the key? She was watching the door when the cook told you."
       - "mithu/whisper: I know it! Under the lamp. Or was it in the pot? Help me!"
     others: ["Walk slowly, Meera. All three guards are asleep. The key is in the pot. The pot is by the well.", "Walk slowly, Meera. All three guards are asleep. The key is behind the mirror. The mirror is near the gate."]
@@ -73,6 +75,7 @@ scenes:
     after:
       - "n: Meera lifts the lamp, and there it is: a heavy iron key."
       - "mithu/whisper: I told you I knew it."
+      - "n: She sends Mithu back to fetch you. Now it is your turn to cross, one quiet step at a time."
   distraction:
     place: "The treasury gate"
     talk:

@@ -23,12 +23,12 @@ export class Mithu {
 
   /** A shoulder of c, on the camera's side. */
   shoulder(c) {
-    const r = c.group.rotation.y, s = Math.sin(r); // changes sides only when c has clearly turned round
+    this.on = c; const r = c.group.rotation.y, s = Math.sin(r); // changes sides only when c has clearly turned round
     if (!this.side || Math.abs(s) > 0.3) this.side = s > 0 ? -1 : 1;
     c.at(this.side > 0 ? 'armL' : 'armR', this.to, 0, 0.055, 0);
     return r;
   }
-  hand(c, s) { c.at('hand' + s, this.to, 0, 0, 0); this.to.y += 0.035; return c.group.rotation.y; }
+  hand(c, s) { this.on = c; c.at('hand' + s, this.to, 0, 0, 0); this.to.y += 0.035; return c.group.rotation.y; }
 
   /** Stay at `to`; a new key means flying there first. */
   rest(key, heading, { air = 0, dur } = {}) {
@@ -62,20 +62,21 @@ export class Mithu {
   update(w, dt, calm) {
     const b = this.bird, T = w.thief, P = w.partner, { L, line, ending: end } = w, u = w.endAt, now = performance.now(), hoop = L.hoops?.length ? L.hoops.reduce((p, q) => (Math.abs(q[0] - (this.at0 ?? b.pos.x)) < Math.abs(p[0] - (this.at0 ?? b.pos.x)) ? q : p)) : null;
     const id = w.id, sit = () => { this.to.set(hoop[0], hoop[1] - 0.255, hoop[2]); };
-    let dark = 0; this.w = w; b.level = 0;
+    let dark = 0; this.w = w; b.level = 0; this.on = null; const order = w.script.bird;
     if (!end) this.at0 = undefined;
-    if (end) {
+    if (order) this.follow(w, order, hoop, sit);
+    else if (end) {
       this.at0 ??= b.pos.x;
       const quiet = !w.stage;
       if (end.outcome === 'success') {
-        const mate = quiet ? P : T;
+        const mate = quiet ? P : T; b.pose = 'idle';
         if (L.perch) { sit(); this.rest('hoop', L.gaze ?? 0.3); b.pose = 'proud'; }
-        else if (id === 'ghost' && u < 0.14) { sit(); this.rest('hoop', -1.2); b.pose = 'proud'; dark = 1; }
-        else { const h = this.shoulder(mate), there = this.rest(quiet ? 'meera' : 'thief', h); b.pose = there && u < (id === 'ghost' ? 0.46 : 0.3) ? 'proud' : 'idle'; if (id === 'party' && u < 0.3) b.pose = 'proud'; }
+        else { const there = this.rest(quiet ? 'meera' : 'thief', this.shoulder(mate)); if (there && u < 0.6) b.pose = 'proud'; }
       } else if (end.outcome === 'caught') {
         if (!this.shed) { this.shed = true; b.shed(6); }
         T.at('head', this.to, 0, 0, 0); const t = calm ? 0 : w.time; // flaps about above the thief
         this.to.x += 0.32 + 0.12 * Math.sin(t * 3.1); this.to.y += 0.34 + 0.05 * Math.sin(t * 5.3); this.to.z += 0.12;
+        if (L.follow) { const g = w.guards.find((x) => x.c.lamp.visible); if (g) { g.c.at('head', this.to, 0, 0, 0); this.to.x -= 0.7; this.to.y += 0.45; this.to.z += 0.2; } } // here nobody but the guard is near
         if (this.rest('fright', 0.6 + 0.5 * Math.sin(t * 2.3), { air: 1, dur: clamp(b.pos.distanceTo(this.to) * 0.2, 0.35, 1.15) }) && !calm && Math.random() < dt * 3) b.shed(1);
         b.pose = 'fright';
       } else if (hoop && u < 0.64) { sit(); b.pose = this.rest('hoop', 0.25, { dur: 0.6 }) ? 'freeze' : 'idle'; dark = id === 'ghost' && u < 0.2 ? 1 : 0; }
@@ -89,7 +90,7 @@ export class Mithu {
       else if (w.stage) this.company(w);
       else if (line.u > 0.985) { const h = this.shoulder(P); this.rest('meera', h); }
       else {
-        const h = this.route(w, line.u), y = this.sway * clamp(line.u * 8) * clamp((1 - line.u) * 8); this.to.y += y + (calm ? 0 : 0.03 * Math.sin(w.time * 2.3) * clamp(line.u * 8));
+        const h = this.route(w, line.u); this.on = null; const y = this.sway * clamp(line.u * 8) * clamp((1 - line.u) * 8); this.to.y += y + (calm ? 0 : 0.03 * Math.sin(w.time * 2.3) * clamp(line.u * 8));
         this.rest('line', h, { air: line.u > 0.01 || L.decoy ? 1 : 0, dur: 0.3 });
         if (this.leg) { b.wantAir = 1; b.heading = h; }
       }
@@ -102,12 +103,24 @@ export class Mithu {
     if (b.pose === 'idle' && w.since?.('amused') < 2.5 && !end) b.pose = 'proud';
     if (w.talking?.who === 'mithu' && (!line || end)) { b.pose = { whisper: 'whisper', shout: 'shout' }[w.talking.feel] || 'normal'; b.level = 0.5 + 0.3 * Math.sin(w.time * 11) * Math.sin(w.time * 4.3); }
     b.dark = dark * 0.86; b.glint = dark;
-    b.root.visible = !(end?.outcome === 'success' && !b.wantAir && !L.perch && !(w.stage ? T : P).group.visible);
+    b.root.visible = order?.to !== 'away' && !(this.on && !this.leg && !this.on.group.visible); // he leaves on somebody's shoulder
     b.size = w.tight ? 1.4 : 1.2; b.root.scale.setScalar(b.size); // still easy to see on a phone
     b.update(dt, calm); b.mouth(this.beak);
   }
 
-  /** In the two scenes with company he sits with the disguised thief. */
+  /** The story tells him where to go: see beats.js. */
+  follow(w, { to, at, flight, key }, hoop, sit) {
+    const b = this.bird; b.pose = 'idle';
+    if (to === 'away') return;
+    if (to === 'hoop' && hoop) { sit(); if (this.rest(this.key === 'hoop' ? 'hoop' : key, w.L.gaze ?? (w.id === 'ghost' ? -1.05 : 0.3), { dur: flight })) this.key = 'hoop'; b.dark = 0; return; }
+    if (Array.isArray(to)) { // one stop after another
+      let age = w.time - at, i = 0; while (i < to.length - 1 && age > to[i][4]) age -= to[i++][4];
+      const [x, y, z, h] = to[i]; this.to.set(x, y, z); this.rest(key + i, h, { air: 1, dur: 0.75 }); b.wantAir = 1; return;
+    }
+    const c = to === 'meera' ? w.partner : w.thief, seat = 'on ' + to, h = this.shoulder(c); this.rest(seat, h, { dur: flight });
+  }
+
+  /** At the party he sits with the disguised thief. */
   company(w) {
     this.hand(w.thief, 'R'); const n = (w.noble || w.guards[0] || w.cast[0]).c.group.position; // held out for all to admire
     this.rest('show', Math.atan2(n.x - this.to.x, n.z - this.to.z) - (w.noble ? 0.35 : 0.55));
